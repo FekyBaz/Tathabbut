@@ -17,7 +17,11 @@ const files = [
   [resolve(repositoryRoot, "docs/MANUAL_TEST.md"), resolve(dist, "docs/MANUAL_TEST.md")],
   [resolve(repositoryRoot, "docs/PRIVACY.md"), resolve(dist, "docs/PRIVACY.md")],
   [resolve(repositoryRoot, "docs/RESPONSIBLE_FILTERING.md"), resolve(dist, "docs/RESPONSIBLE_FILTERING.md")],
-  [resolve(repositoryRoot, "docs/THREAT_MODEL.md"), resolve(dist, "docs/THREAT_MODEL.md")]
+  [resolve(repositoryRoot, "docs/THREAT_MODEL.md"), resolve(dist, "docs/THREAT_MODEL.md")],
+  [resolve(extensionRoot, "icons/icon-16.png"), resolve(dist, "icons/icon-16.png")],
+  [resolve(extensionRoot, "icons/icon-32.png"), resolve(dist, "icons/icon-32.png")],
+  [resolve(extensionRoot, "icons/icon-48.png"), resolve(dist, "icons/icon-48.png")],
+  [resolve(extensionRoot, "icons/icon-128.png"), resolve(dist, "icons/icon-128.png")]
 ];
 for (const [source, target] of files) {
   await mkdir(dirname(target), { recursive: true });

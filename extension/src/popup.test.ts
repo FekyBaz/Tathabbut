@@ -192,7 +192,7 @@ describe("popup save flow", () => {
         replaceWithAjr: false,
         ajrContributeViews: false,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
-        threshold: 0.59,
+        threshold: 0.71,
         language: "en"
       }
     });

@@ -892,7 +892,10 @@ export function applyResult(element: Element, result: Classification, candidateI
           (target as HTMLElement).dataset.tathabbutAjrCounted = "1";
         }
         try {
-          void chrome.runtime?.sendMessage?.({ type: "AJR_RECORD_VIEW", submissionId: ajr.id });
+          const maybePromise = chrome.runtime?.sendMessage?.({ type: "AJR_RECORD_VIEW", submissionId: ajr.id }) as unknown as Promise<unknown> | undefined;
+          if (maybePromise && typeof maybePromise.catch === "function") {
+            maybePromise.catch(() => {});
+          }
         } catch {
           // Ignore messaging errors if extension context was invalidated.
         }

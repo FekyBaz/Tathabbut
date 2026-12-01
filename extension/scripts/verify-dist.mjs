@@ -53,7 +53,10 @@ function assertClassicScript(name, source) {
 
 const files = (await listFiles(dist)).sort();
 for (const file of expectedFiles) if (!files.includes(file)) fail("required release file missing: " + file);
-for (const file of files) if (!expectedFiles.has(file) && file !== "background.js" && !file.startsWith("chunks/")) fail("unexpected release file: " + file);
+for (const file of files) if (!expectedFiles.has(file) && file !== "background.js" && !file.startsWith("chunks/") && !file.startsWith("icons/")) fail("unexpected release file: " + file);
+for (const icon of ["icons/icon-16.png", "icons/icon-32.png", "icons/icon-48.png", "icons/icon-128.png"]) {
+  if (!files.includes(icon)) fail("missing icon: " + icon);
+}
 
 const manifestRaw = await read("manifest.json");
 const contentSource = await read("content.js");

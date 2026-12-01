@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildViewsBatch, flushPendingViews, recordPendingView, AJR_PENDING_VIEWS_KEY } from "./background";
+import {
+  AJR_BACKOFF_STEP_KEY,
+  AJR_NEXT_FLUSH_AT_KEY,
+  AJR_PENDING_VIEWS_KEY,
+  buildViewsBatch,
+  flushPendingViews,
+  prefetchAjrCacheSingleWriter,
+  recordPendingView
+} from "./background";
 import { DEFAULT_SETTINGS } from "./policy";
 
 function makeStorageMock(initial: Record<string, unknown> = {}) {
@@ -103,5 +111,71 @@ describe("Ajr views batching and Snapshot & Subtract", () => {
     expect(ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(storage.store[AJR_PENDING_VIEWS_KEY]).toBeUndefined();
+  });
+
+  it("reads tathabbutSettings from chrome.storage.sync when present", async () => {
+    const uuid = "44444444-4444-4444-8444-444444444444";
+    const syncStorage = makeStorageMock({
+      tathabbutSettings: { ...DEFAULT_SETTINGS, replaceWithAjr: true, ajrContributeViews: true }
+    });
+    const localStorage = makeStorageMock({
+      [AJR_PENDING_VIEWS_KEY]: { [uuid]: 2 }
+    });
+    vi.stubGlobal("chrome", { storage: { sync: syncStorage.local, local: localStorage.local } });
+
+    const fetchMock = vi.fn(async () => ({ ok: true } as Response));
+    const ok = await flushPendingViews(fetchMock as unknown as typeof fetch);
+    expect(ok).toBe(true);
+    expect(syncStorage.local.get).toHaveBeenCalledWith("tathabbutSettings");
+    expect(localStorage.store[AJR_PENDING_VIEWS_KEY]).toEqual({});
+  });
+
+  it("applies exponential backoff on 429/5xx and resets on 200 OK", async () => {
+    const uuid = "55555555-5555-4555-8555-555555555555";
+    const syncStorage = makeStorageMock({
+      tathabbutSettings: { ...DEFAULT_SETTINGS, replaceWithAjr: true, ajrContributeViews: true }
+    });
+    const localStorage = makeStorageMock({
+      [AJR_PENDING_VIEWS_KEY]: { [uuid]: 2 }
+    });
+    vi.stubGlobal("chrome", { storage: { sync: syncStorage.local, local: localStorage.local } });
+
+    const failFetch = vi.fn(async () => ({ ok: false, status: 503 } as Response));
+    expect(await flushPendingViews(failFetch as unknown as typeof fetch)).toBe(false);
+    expect(typeof localStorage.store[AJR_NEXT_FLUSH_AT_KEY]).toBe("number");
+    expect(localStorage.store[AJR_BACKOFF_STEP_KEY]).toBe(1);
+
+    // Subsequent call before nextFlushAt should skip without calling fetch
+    const skippedFetch = vi.fn();
+    expect(await flushPendingViews(skippedFetch as unknown as typeof fetch)).toBe(false);
+    expect(skippedFetch).not.toHaveBeenCalled();
+
+    // Once backoff expires and 200 OK returns, backoff keys are cleared
+    localStorage.store[AJR_NEXT_FLUSH_AT_KEY] = Date.now() - 1000;
+    const okFetch = vi.fn(async () => ({ ok: true } as Response));
+    expect(await flushPendingViews(okFetch as unknown as typeof fetch)).toBe(true);
+    expect(localStorage.store[AJR_NEXT_FLUSH_AT_KEY]).toBeUndefined();
+    expect(localStorage.store[AJR_BACKOFF_STEP_KEY]).toBeUndefined();
+  });
+
+  it("deduplicates concurrent cache fetches via single-writer lock", async () => {
+    const syncStorage = makeStorageMock({
+      tathabbutSettings: { ...DEFAULT_SETTINGS, replaceWithAjr: true }
+    });
+    const localStorage = makeStorageMock({});
+    vi.stubGlobal("chrome", { storage: { sync: syncStorage.local, local: localStorage.local } });
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ items: [{ id: "66666666-6666-4666-8666-666666666666", text: "سبحان الله" }] })
+    } as unknown as Response));
+
+    const [a, b] = await Promise.all([
+      prefetchAjrCacheSingleWriter(fetchMock as unknown as typeof fetch),
+      prefetchAjrCacheSingleWriter(fetchMock as unknown as typeof fetch)
+    ]);
+    expect(a).toBe(true);
+    expect(b).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

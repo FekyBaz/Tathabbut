@@ -377,11 +377,28 @@ export function classifyLocally(text: string): Classification {
       const specificity: RuleSpecificity = CONTEXTUAL_RULE_IDS.has(ruleId) &&
         !hasExplicitArabicAddressee && !hasPrizeAndPrivateSolicitation
         ? "contextual" : "high";
-      matches.push({ category, ruleId, specificity,
-        reason: CONTEXTUAL_RULE_REASONS[ruleId] ?? reasons[category] });
+      matches.push({
+        category, ruleId, specificity,
+        reason: CONTEXTUAL_RULE_REASONS[ruleId] ?? reasons[category]
+      });
       categoryMatched = true;
     }
-    if (categoryMatched) labels.push({ category, score: category === "threats" ? 0.90 : 0.86 });
+    const SEVERE_HARASSMENT_IDS: ReadonlySet<string> = new Set([
+      "harassment.en-fuck-screw-you",
+      "harassment.ar-eg-severe-profanity",
+      "harassment.ar-eg-familial-slur",
+      "harassment.ar-eg-familial-slur-attached",
+      "harassment.ar-eg-curse-target"
+    ]);
+
+    if (categoryMatched) {
+      const catMatches = matches.filter((m) => m.category === category);
+      const hasSevere = category === "threats" || category === "hate" ||
+        catMatches.some((m) => SEVERE_HARASSMENT_IDS.has(m.ruleId));
+      const allContextual = catMatches.every((m) => m.specificity === "contextual");
+      const score = hasSevere ? 0.93 : allContextual ? 0.70 : 0.86;
+      labels.push({ category, score });
+    }
   }
 
   return { labels, provider: "local-heuristic", matches };
@@ -409,22 +426,28 @@ export function decidePolicy(result: Classification, settings: UserSettings): Po
 
   const aboveThreshold = valid.filter((label) => label.score >= settings.threshold);
   if (aboveThreshold.length === 0) {
-    return { action: "REVIEW", reason: "below-threshold",
+    return {
+      action: "REVIEW", reason: "below-threshold",
       categories: [...new Set(valid.map((label) => label.category))],
-      ruleIds: result.matches.map((match) => match.ruleId) };
+      ruleIds: result.matches.map((match) => match.ruleId)
+    };
   }
 
   const eligible = new Set(aboveThreshold.map((label) => label.category));
   const evidence = result.matches.filter((match) => eligible.has(match.category));
   const highSpecificity = evidence.filter((match) => match.specificity === "high");
   if (highSpecificity.length > 0) {
-    return { action: "HIDE", reason: "rule-match",
+    return {
+      action: "HIDE", reason: "rule-match",
       categories: [...new Set(highSpecificity.map((match) => match.category))],
-      ruleIds: highSpecificity.map((match) => match.ruleId) };
+      ruleIds: highSpecificity.map((match) => match.ruleId)
+    };
   }
-  return { action: "REVIEW", reason: "contextual-rule-match",
+  return {
+    action: "REVIEW", reason: "contextual-rule-match",
     categories: [...new Set(evidence.map((match) => match.category))],
-    ruleIds: evidence.map((match) => match.ruleId) };
+    ruleIds: evidence.map((match) => match.ruleId)
+  };
 }
 
 export function shouldHide(result: Classification, settings: UserSettings): boolean {

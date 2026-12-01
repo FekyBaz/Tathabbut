@@ -106,12 +106,12 @@ function renderTexts(): void {
 }
 
 function sensitivityToThreshold(sensitivityPercent: number): number {
-  const clamped = Math.min(99, Math.max(50, Math.round(sensitivityPercent)));
-  return Number(((149 - clamped) / 100).toFixed(2));
+  const clamped = Math.min(100, Math.max(50, Math.round(sensitivityPercent)));
+  return Number((0.95 - ((clamped - 50) / 50) * 0.30).toFixed(2));
 }
 
 function thresholdToSensitivity(thresholdValue: number): number {
-  return Math.min(99, Math.max(50, 149 - Math.round(thresholdValue * 100)));
+  return Math.min(100, Math.max(50, Math.round(50 + ((0.95 - thresholdValue) / 0.30) * 50)));
 }
 
 function reflectThreshold(): void {

@@ -25,9 +25,9 @@ describe("V7 local decision baseline before remote-path removal", () => {
       action: "HIDE", reason: "rule-match", categories: ["harassment"], ruleIds: ["harassment.direct-en-insult"]
     });
     expect(localOutput("يا سلام على الفهم")).toEqual({
-      labels: [{ category: "harassment", score: 0.86 }],
+      labels: [{ category: "harassment", score: 0.7 }],
       matches: [{ category: "harassment", ruleId: "harassment.ambiguous-mockery", specificity: "contextual", reason: "Mockery phrase is context-dependent and has no explicit target." }],
-      action: "REVIEW", reason: "contextual-rule-match", categories: ["harassment"], ruleIds: ["harassment.ambiguous-mockery"]
+      action: "REVIEW", reason: "below-threshold", categories: ["harassment"], ruleIds: ["harassment.ambiguous-mockery"]
     });
   });
 
@@ -41,7 +41,7 @@ describe("V7 local decision baseline before remote-path removal", () => {
 
   it("preserves multi-category high-specificity evidence", () => {
     expect(localOutput("You are an idiot, and I'll break your jaw.")).toMatchObject({
-      labels: [{ category: "harassment", score: 0.86 }, { category: "threats", score: 0.9 }],
+      labels: [{ category: "harassment", score: 0.86 }, { category: "threats", score: 0.93 }],
       action: "HIDE", categories: ["harassment", "threats"], ruleIds: ["harassment.direct-en-insult", "threats.en-body-part-injury"]
     });
   });
@@ -51,7 +51,7 @@ describe("V7 local decision baseline before remote-path removal", () => {
       labels: [{ category: "harassment", score: 0.86 }], action: "HIDE", categories: ["harassment"]
     });
     expect(localOutput("The witness said, 'I'll break your jaw.' I will hurt you if you return.")).toMatchObject({
-      labels: [{ category: "threats", score: 0.9 }], action: "HIDE", categories: ["threats"]
+      labels: [{ category: "threats", score: 0.93 }], action: "HIDE", categories: ["threats"]
     });
   });
 });

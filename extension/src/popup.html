@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Tathabbut settings</title>
     <style>
+      :root { color-scheme: light dark; }
       body { width: 320px; margin: 0; padding: 16px; font: 14px/1.45 system-ui, sans-serif; }
       h1 { margin: 0 0 2px; font-size: 18px; }
       .muted { color: #5b6470; margin: 0 0 16px; }
@@ -20,6 +21,12 @@
       .diag dt { color: #5b6470; }
       .diag dd { margin: 0; text-align: end; }
       fieldset { border: 1px solid #c6cbd1; border-radius: 8px; margin: 12px 0; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #18191a; color: #e4e6eb; }
+        .muted, .diag dt { color: #b0b3b8; }
+        fieldset { border-color: #3e4042; }
+        select, button { background: #242526; color: #e4e6eb; border: 1px solid #3e4042; border-radius: 6px; }
+      }
     </style>
   </head>
   <body>

@@ -41,6 +41,12 @@ describe("manifest host scope", () => {
       service_worker: "background.js",
       type: "module"
     });
+    expect((manifest as { icons?: Record<string, string> }).icons).toEqual({
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    });
     expect(hostPermissions().sort()).toEqual(["https://*.facebook.com/*", "https://facebook.com/*"].sort());
   });
 

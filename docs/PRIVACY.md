@@ -1,25 +1,23 @@
-# Privacy model — local-only Release Candidate
+# Privacy Policy — Tathabbut (تثبّت)
 
-## Comment and post text
+## 1. Local-First Content Classification
+All text extraction, normalization, classification, and hiding/revealing run **100% locally in your browser**. Post text, comment text, author names, and Facebook page URLs never leave your device.
 
-The extension classifies extracted text locally in the browser. This Release Candidate contains no remote classification setting, remote classification code, Backend dependency, or extension-initiated request that transmits extracted post/comment text. The local rule engine only receives text held by the content script for classification and filtering.
+## 2. Permissions & Purpose
+- **`storage`**:
+  - `chrome.storage.sync`: Stores user preferences (`enabled`, `enabledCategories`, `threshold`, `language`, `replaceWithAjr`, `ajrContributeViews`).
+  - `chrome.storage.local`: Stores local diagnostic counts (`tathabbutStatus`), debug flag (`tathabbutDebug`), cached Ajr Layanqate3 reminders (`ajrCachedItems`, `ajrCachedAt`), and temporary pending view counts (`ajrPendingViews`).
+- **`alarms`**:
+  - Used only when the user explicitly opts in to `ajrContributeViews` to flush anonymous aggregate view counts every 30 minutes.
+- **Host permissions (`https://facebook.com/*`, `https://*.facebook.com/*`)**:
+  - Used exclusively to inject the local content script and CSS on Facebook pages so harmful text can be hidden or replaced locally.
 
-Normal Facebook website requests, browser/network activity, browser extensions outside Tathabbut, and traffic from other software are outside that guarantee. This statement is specifically about Tathabbut's extension code and extracted content.
+## 3. Optional Integration with Ajr Layanqate3 (`https://ajr-layanqate3.vercel.app`)
+- **Replacing hidden content with reminders (`replaceWithAjr`, default: `false`)**:
+  - When enabled, the extension fetches approved public reminders (`GET /api/public/submissions?limit=50&sort=random`) using `credentials: "omit"` and `referrerPolicy: "no-referrer"`, and caches them locally for 24 hours. When disabled or offline, no network request is made.
+- **Anonymous view counter (`ajrContributeViews`, default: `false` / Opt-in)**:
+  - Disabled by default. Only when explicitly enabled by the user, the background service worker sends anonymous aggregate counts every 30 minutes (`POST /api/public/views` with `{ views: { "<submission_uuid>": count } }`) using `credentials: "omit"` and `referrerPolicy: "no-referrer"`. No text, cookies, user IDs, or Facebook context are ever transmitted.
+  - Turning off `ajrContributeViews` or `replaceWithAjr` immediately stops recording/sending and clears `ajrPendingViews`.
 
-## Permissions
-
-The extension declares `storage` to save settings and local diagnostic status. It has static host access only for `https://facebook.com/*` and `https://*.facebook.com/*`, which allows the content script to inspect visible supported text on Facebook pages. It does not request optional HTTP/HTTPS host access, and there is no background service worker in this package.
-
-## Stored data
-
-- Filtering preferences are stored using `chrome.storage.sync`. If the user enables Chrome Sync, those preferences may sync through the user's browser account. Preferences can include enabled state, selected categories, rule-strength threshold, and UI language; they do not include extracted comments.
-- Diagnostic status is stored in `chrome.storage.local` and contains aggregate counts, settings state, reason codes, and the current Facebook hostname.
-- Opt-in diagnostic logs can include lengths, fingerprints, rule IDs, and reasons. They do not intentionally store post text, author names, or full page URLs. Lifecycle diagnostics, when separately enabled for development, use the Facebook page's local storage and contain lifecycle metadata only.
-
-## Legacy remote settings
-
-When upgrading from a prior build, opening the popup clears any previously stored API URL from the synchronized settings and attempts to remove its saved optional host permission. The current extension ignores legacy API settings even before this cleanup. If the old origin permission cannot be removed automatically, the popup reports that condition; remote classification remains unavailable.
-
-## User controls and limits
-
-Users can turn filtering off, choose categories, change the rule-strength threshold, enable metadata diagnostics, and reveal hidden content. The filter does not report, delete, or post content. Local rules can still make false-positive and false-negative decisions; see [responsible filtering](RESPONSIBLE_FILTERING.md).
+## 4. User Controls
+Users can enable/disable filtering, choose categories, adjust blocking sensitivity, toggle Ajr Layanqate3 replacement and anonymous view contribution, and reveal or re-hide any hidden item at any time.

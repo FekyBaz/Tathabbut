@@ -88,6 +88,16 @@
   opacity: 1;
   text-decoration: underline;
 }
+@media (prefers-color-scheme: dark) {
+  .tathabbut-notice-ajr {
+    background: #12231b;
+    border-inline-start-color: #2ea06b;
+    color: #e6f4ec;
+  }
+  .tathabbut-ajr-source {
+    color: #8fd1b0;
+  }
+}
 .tathabbut-reveal:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;

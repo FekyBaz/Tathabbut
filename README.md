@@ -1,44 +1,43 @@
-# Tathabbut (تثبّت)
+<p align="center">
+  <img src="extension/icons/icon-128.png" width="96" alt="Tathabbut logo" />
+</p>
 
-**A privacy-conscious, reversible text filter for Facebook feeds.**
+<h1 align="center">تَثَبُّت · Tathabbut</h1>
 
-Tathabbut applies its deterministic rules inside the browser. The local Release Candidate has no Backend dependency, remote classification setting, or content-transmission path. It never deletes posts, reports people, or modifies Facebook data. Hide an item and reveal it again from the same page.
+<p align="center">
+  <strong>إضافة متصفح تحمي خصوصيتك وتُخفي أو تستبدل المحتوى المسيء على فيسبوك محلياً 100%</strong><br />
+  <strong>A privacy-first, reversible text filter for Facebook feeds — 100% local classification.</strong>
+</p>
 
-> **Hide locally. Explain clearly. Restore anytime.**
+---
 
-The Arabic name تثبّت conveys careful verification and avoiding hasty judgment. Respectful criticism is not a violation category. The rules are narrow starter patterns; they do not establish truth, intent, or broad understanding of Arabic dialects.
+## Key Features · المزايا الرئيسية
 
-## Release Candidate status
+- **100% Local Classification · تصنيف محلي بالكامل:** All text extraction, normalization, and classification run locally in your browser. No post text, comment text, author names, or Facebook URLs ever leave your device.
+- **Arabic, Egyptian Dialect, Arabizi & English · دعم العربية واللهجة المصرية والفرانكو:** Dedicated rules for Egyptian Arabic profanity, obfuscated/split letters, Arabizi, threats, hate speech, and scam/spam patterns.
+- **Tiered Sensitivity & Controls · حساسية حجب متدرجة:** Adjust blocking sensitivity (`50%–100%`), toggle categories, and reveal or re-hide any item with one click.
+- **Optional Ajr Layanqate3 Integration · تكامل اختياري مع أجر لا ينقطع:** Optionally replace hidden content with verified reminders from [أجر لا ينقطع (Ajr Layanqate3)](https://github.com/FekyBaz/ajr_layanqate3) cached locally for 24 hours.
+- **Dark & Light Mode + Local Diagnostics · الوضع الداكن والفاتح وسجل فحص محلي:** Supports Dark/Light themes and an opt-in local-only diagnostic counter (numbers only, no text).
 
-This is the local-only RC, manifest version **0.1.0**. Automated tests and synthetic browser fixtures do not verify Facebook’s current live DOM. Chrome, Brave, and live Facebook behavior have not been confirmed for this artifact; see [the manual test checklist](docs/MANUAL_TEST.md).
+---
 
-## Install the unpacked extension
+## Privacy & Permissions · الخصوصية والصلاحيات
 
-1. Build the extension using the instructions below, or extract the shared ZIP to a folder.
-2. Open `chrome://extensions/` in Chrome or `brave://extensions/` in Brave.
-3. Turn on **Developer mode**, click **Load unpacked**, and select the extracted package folder. For a source checkout, select `extension/dist`.
-4. Enable Tathabbut and open its popup to review the current settings.
+- **`storage`:** `chrome.storage.sync` for user preferences; `chrome.storage.local` for local diagnostic counts, 24h cached reminders, and optional pending view counts.
+- **`alarms`:** Used only when `ajrContributeViews` (default: `false`, opt-in) is enabled, to flush anonymous aggregate view counts (`{ views: { "<uuid>": count } }`) every 30 minutes with `credentials: "omit"` and `referrerPolicy: "no-referrer"`.
+- **Host access (`facebook.com` & `*.facebook.com`):** Used solely to inject the local content script and stylesheet on Facebook pages.
 
-The extension declares `storage` for preferences and diagnostics and Facebook-only host access for its content script. It does not request optional HTTP/HTTPS origins or install a background service worker.
+See [Privacy Policy](docs/PRIVACY.md), [Chrome Web Store Listing](docs/STORE_LISTING.md), [Responsible Filtering](docs/RESPONSIBLE_FILTERING.md), and [Threat Model](docs/THREAT_MODEL.md).
 
-## Local behavior and privacy
+---
 
-- Classification is performed locally in the extension.
-- No Backend setup is needed or bundled.
-- There is no remote classification API configuration in this release.
-- The extension does not send extracted comment/post text to a classification service.
-- Settings are stored with Chrome Sync storage and may sync through the user's browser account when sync is enabled. This is preference synchronization, not comment-text transfer.
-- Diagnostics are opt-in metadata stored locally. No analytics or telemetry service is included.
+## Install Unpacked · التثبيت المحلي
 
-See [privacy](docs/PRIVACY.md), [responsible filtering](docs/RESPONSIBLE_FILTERING.md), and the [threat model](docs/THREAT_MODEL.md).
+1. Build from source below, or extract `release/tathabbut-local-rc1-0.1.0.zip`.
+2. Open `chrome://extensions/` (or `brave://extensions/`).
+3. Enable **Developer mode**, click **Load unpacked**, and select `extension/dist` (or the extracted folder).
 
-## Defaults and limitations
-
-Filtering starts enabled, with harassment, hate, threats, and spam selected and a rule-strength threshold of 85%. These values are not calibrated probabilities. Contextual or low-strength signals remain visible for review. Hidden items can be revealed; reveal state lasts only in the current page context and can reset after text or settings changes or a reload.
-
-The extension targets Facebook HTTPS hosts (`facebook.com` and its subdomains). It does not filter private messages, images, video, or content outside supported text units. Facebook may change its DOM at any time. Do not treat synthetic fixture results as live compatibility evidence.
-
-## Build and test from source
+## Build, Test & Package · البناء والاختبار والتغليف
 
 ```bash
 cd extension
@@ -46,19 +45,9 @@ npm ci
 npm test
 npm run typecheck
 npm run build
-python smoke/lab.py
+npm run package:release
 ```
 
-The build runs the MV3 packaging and local-only artifact checks. The synthetic browser lab does not sign in to Facebook or verify a real feed.
+## Contributing & Security · المساهمة والأمان
 
-## Development-only diagnostics
-
-The popup's opt-in diagnostics show counts, lengths, fingerprints, and reasons, not post text, names, or URLs. For lifecycle troubleshooting only, see the development procedure in [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md).
-
-## Experimental Backend source
-
-The repository retains a separate FastAPI Backend for developer experimentation. It is not required by this Release Candidate, is not included in the extension ZIP, and is not exposed in the Stable extension UI. Do not use it as part of local-only release validation.
-
-## Project information
-
-See [LICENSE](LICENSE) (MIT, as currently applicable). Tathabbut is not a religious authority and does not enforce religious rules.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE) (MIT).

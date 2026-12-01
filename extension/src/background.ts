@@ -1,15 +1,20 @@
-import { isValidUuid } from "./ajr";
+import { fetchAndStoreAjrCache, isValidUuid } from "./ajr";
 import { DEFAULT_SETTINGS, type UserSettings } from "./policy";
 
 export const AJR_VIEWS_ENDPOINT = "https://ajr-layanqate3.vercel.app/api/public/views";
 export const AJR_ALARM_NAME = "ajr-flush-views";
 export const AJR_PENDING_VIEWS_KEY = "ajrPendingViews";
+export const AJR_NEXT_FLUSH_AT_KEY = "ajrNextFlushAt";
+export const AJR_BACKOFF_STEP_KEY = "ajrBackoffStep";
+export const AJR_BACKOFF_STEPS_MS = [30 * 60_000, 60 * 60_000, 120 * 60_000, 240 * 60_000] as const;
+export const MAX_PENDING_KEYS = 500;
 export const MAX_BATCH_KEYS = 50;
 export const MAX_PER_KEY = 25;
 export const MAX_BATCH_TOTAL = 100;
 
 let writeQueue: Promise<unknown> = Promise.resolve();
 let isFlushing = false;
+let inFlightCacheFetch: Promise<boolean> | null = null;
 
 function enqueueStorageOp<T>(op: () => Promise<T>): Promise<T> {
   const next = writeQueue.then(op, op);
@@ -38,20 +43,50 @@ export function buildViewsBatch(pending: Record<string, number>): Record<string,
   return batch;
 }
 
-async function isContributionEnabled(): Promise<boolean> {
+async function readSettings(): Promise<Partial<UserSettings> | undefined> {
   try {
-    const stored = await chrome.storage.local.get("tathabbutSettings");
-    const s = stored?.tathabbutSettings as Partial<UserSettings> | undefined;
-    if (!s) return Boolean(DEFAULT_SETTINGS.replaceWithAjr && DEFAULT_SETTINGS.ajrContributeViews);
-    return s.replaceWithAjr === true && s.ajrContributeViews === true;
+    const syncStored = await chrome.storage?.sync?.get("tathabbutSettings");
+    let s = syncStored?.tathabbutSettings as Partial<UserSettings> | undefined;
+    if (!s) {
+      const localStored = await chrome.storage.local.get("tathabbutSettings");
+      s = localStored?.tathabbutSettings as Partial<UserSettings> | undefined;
+    }
+    return s;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+async function isContributionEnabled(): Promise<boolean> {
+  const s = await readSettings();
+  if (!s) return Boolean(DEFAULT_SETTINGS.replaceWithAjr && DEFAULT_SETTINGS.ajrContributeViews);
+  return s.replaceWithAjr === true && s.ajrContributeViews === true;
+}
+
+async function isReplaceWithAjrEnabled(): Promise<boolean> {
+  const s = await readSettings();
+  if (!s) return Boolean(DEFAULT_SETTINGS.replaceWithAjr);
+  return s.replaceWithAjr === true;
+}
+
+export async function prefetchAjrCacheSingleWriter(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  if (inFlightCacheFetch) return inFlightCacheFetch;
+  inFlightCacheFetch = (async () => {
+    try {
+      if (!(await isReplaceWithAjrEnabled())) return false;
+      return await fetchAndStoreAjrCache(fetchImpl, false);
+    } catch {
+      return false;
+    } finally {
+      inFlightCacheFetch = null;
+    }
+  })();
+  return inFlightCacheFetch;
 }
 
 export async function clearPendingViews(): Promise<void> {
   return enqueueStorageOp(async () => {
-    await chrome.storage.local.remove(AJR_PENDING_VIEWS_KEY);
+    await chrome.storage.local.remove([AJR_PENDING_VIEWS_KEY, AJR_NEXT_FLUSH_AT_KEY, AJR_BACKOFF_STEP_KEY]);
   });
 }
 
@@ -62,10 +97,32 @@ export async function recordPendingView(submissionId: string): Promise<boolean> 
   return enqueueStorageOp(async () => {
     const stored = await chrome.storage.local.get(AJR_PENDING_VIEWS_KEY);
     const current = (stored?.[AJR_PENDING_VIEWS_KEY] as Record<string, number> | undefined) ?? {};
+    if (!(submissionId in current) && Object.keys(current).length >= MAX_PENDING_KEYS) {
+      return false;
+    }
     const prev = typeof current[submissionId] === "number" && current[submissionId] > 0 ? current[submissionId] : 0;
     const next = { ...current, [submissionId]: prev + 1 };
     await chrome.storage.local.set({ [AJR_PENDING_VIEWS_KEY]: next });
     return true;
+  });
+}
+
+async function applyBackoff(): Promise<void> {
+  await enqueueStorageOp(async () => {
+    const stored = await chrome.storage.local.get(AJR_BACKOFF_STEP_KEY);
+    const step = typeof stored?.[AJR_BACKOFF_STEP_KEY] === "number" ? stored[AJR_BACKOFF_STEP_KEY] : 0;
+    const clampedStep = Math.min(step, AJR_BACKOFF_STEPS_MS.length - 1);
+    const delayMs = AJR_BACKOFF_STEPS_MS[clampedStep];
+    await chrome.storage.local.set({
+      [AJR_NEXT_FLUSH_AT_KEY]: Date.now() + delayMs,
+      [AJR_BACKOFF_STEP_KEY]: Math.min(clampedStep + 1, AJR_BACKOFF_STEPS_MS.length - 1)
+    });
+  });
+}
+
+async function resetBackoff(): Promise<void> {
+  await enqueueStorageOp(async () => {
+    await chrome.storage.local.remove([AJR_NEXT_FLUSH_AT_KEY, AJR_BACKOFF_STEP_KEY]);
   });
 }
 
@@ -78,12 +135,19 @@ export async function flushPendingViews(fetchImpl: typeof fetch = fetch): Promis
       return false;
     }
 
-    const snapshot = await enqueueStorageOp(async () => {
-      const stored = await chrome.storage.local.get(AJR_PENDING_VIEWS_KEY);
-      return (stored?.[AJR_PENDING_VIEWS_KEY] as Record<string, number> | undefined) ?? {};
+    const meta = await enqueueStorageOp(async () => {
+      const stored = await chrome.storage.local.get([AJR_PENDING_VIEWS_KEY, AJR_NEXT_FLUSH_AT_KEY]);
+      return {
+        pending: (stored?.[AJR_PENDING_VIEWS_KEY] as Record<string, number> | undefined) ?? {},
+        nextFlushAt: typeof stored?.[AJR_NEXT_FLUSH_AT_KEY] === "number" ? stored[AJR_NEXT_FLUSH_AT_KEY] : 0
+      };
     });
 
-    const batch = buildViewsBatch(snapshot);
+    if (meta.nextFlushAt > Date.now()) {
+      return false;
+    }
+
+    const batch = buildViewsBatch(meta.pending);
     if (Object.keys(batch).length === 0) return false;
 
     const res = await fetchImpl(AJR_VIEWS_ENDPOINT, {
@@ -95,7 +159,7 @@ export async function flushPendingViews(fetchImpl: typeof fetch = fetch): Promis
     });
 
     if (!res.ok) {
-      // Leave counts untouched on 429, 5xx, or other non-ok responses.
+      await applyBackoff();
       return false;
     }
 
@@ -112,10 +176,11 @@ export async function flushPendingViews(fetchImpl: typeof fetch = fetch): Promis
       }
       await chrome.storage.local.set({ [AJR_PENDING_VIEWS_KEY]: latest });
     });
+    await resetBackoff();
 
     return true;
   } catch {
-    // Network errors leave counts untouched for the next alarm.
+    await applyBackoff();
     return false;
   } finally {
     isFlushing = false;
@@ -146,10 +211,14 @@ if (typeof chrome !== "undefined" && chrome.runtime?.id) {
   });
 
   chrome.runtime.onMessage?.addListener((message: unknown, _sender, sendResponse) => {
-    if (message && typeof message === "object" && (message as { type?: unknown }).type === "AJR_RECORD_VIEW") {
-      const submissionId = (message as { submissionId?: unknown }).submissionId;
-      if (typeof submissionId === "string") {
-        void recordPendingView(submissionId).then((ok) => sendResponse({ ok }));
+    if (message && typeof message === "object") {
+      const msg = message as { type?: unknown; submissionId?: unknown };
+      if (msg.type === "AJR_RECORD_VIEW" && typeof msg.submissionId === "string") {
+        void recordPendingView(msg.submissionId).then((ok) => sendResponse({ ok }));
+        return true;
+      }
+      if (msg.type === "AJR_PREFETCH_CACHE") {
+        void prefetchAjrCacheSingleWriter().then((ok) => sendResponse({ ok }));
         return true;
       }
     }
@@ -157,7 +226,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.id) {
   });
 
   chrome.storage?.onChanged?.addListener((changes, areaName) => {
-    if (areaName !== "local" || !changes.tathabbutSettings) return;
+    if ((areaName !== "sync" && areaName !== "local") || !changes.tathabbutSettings) return;
     const next = changes.tathabbutSettings.newValue as Partial<UserSettings> | undefined;
     if (!next || next.replaceWithAjr !== true || next.ajrContributeViews !== true) {
       void clearPendingViews();

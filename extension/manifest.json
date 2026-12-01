@@ -3,6 +3,12 @@
   "name": "Tathabbut — تثبّت",
   "version": "0.1.0",
   "description": "A reversible, user-controlled text filter for social feeds.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["storage", "alarms"],
   "host_permissions": ["https://*.facebook.com/*", "https://facebook.com/*"],
   "background": {
@@ -19,6 +25,12 @@
   ],
   "action": {
     "default_title": "Tathabbut settings",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
   }
 }
