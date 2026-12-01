@@ -1,24 +1,23 @@
-# Privacy model
+# Privacy Policy — Tathabbut (تثبّت)
 
-## Local-first
-The extension processes visible feed text locally by default. It stores user preferences in Chrome storage and does not need passwords, cookies, DMs, friend lists, or account tokens.
+## 1. Local-First Content Classification
+All text extraction, normalization, classification, and hiding/revealing run **100% locally in your browser**. Post text, comment text, author names, and Facebook page URLs never leave your device.
 
-## Optional remote classification
-When a user intentionally configures an API URL, only the selected text snippet and requested categories should be sent. Do not send profile names, post authors, cookies, or surrounding page metadata unless a future feature establishes a specific need and documents it.
+## 2. Permissions & Purpose
+- **`storage`**:
+  - `chrome.storage.sync`: Stores user preferences (`enabled`, `enabledCategories`, `threshold`, `language`, `replaceWithAjr`, `ajrContributeViews`).
+  - `chrome.storage.local`: Stores local diagnostic counts (`tathabbutStatus`), debug flag (`tathabbutDebug`), cached Ajr Layanqate3 reminders (`ajrCachedItems`, `ajrCachedAt`), and temporary pending view counts (`ajrPendingViews`).
+- **`alarms`**:
+  - Used only when the user explicitly opts in to `ajrContributeViews` to flush anonymous aggregate view counts every 30 minutes.
+- **Host permissions (`https://facebook.com/*`, `https://*.facebook.com/*`)**:
+  - Used exclusively to inject the local content script and CSS on Facebook pages so harmful text can be hidden or replaced locally.
 
-## Retention and logging
-The starter API does not log submitted text. Deployers must review web-server, hosting, proxy, and provider logs/retention settings before production use. Do not send sensitive content to third-party models without informed consent and an understandable retention policy.
+## 3. Optional Integration with Ajr Layanqate3 (`https://ajr-layanqate3.vercel.app`)
+- **Replacing hidden content with reminders (`replaceWithAjr`, default: `false`)**:
+  - When enabled, the extension fetches approved public reminders (`GET /api/public/submissions?limit=50&sort=random`) using `credentials: "omit"` and `referrerPolicy: "no-referrer"`, and caches them locally for 24 hours. When disabled or offline, no network request is made.
+- **Anonymous view counter (`ajrContributeViews`, default: `false` / Opt-in)**:
+  - Disabled by default. Only when explicitly enabled by the user, the background service worker sends anonymous aggregate counts every 30 minutes (`POST /api/public/views` with `{ views: { "<submission_uuid>": count } }`) using `credentials: "omit"` and `referrerPolicy: "no-referrer"`. No text, cookies, user IDs, or Facebook context are ever transmitted.
+  - Turning off `ajrContributeViews` or `replaceWithAjr` immediately stops recording/sending and clears `ajrPendingViews`.
 
-## User controls
-- Categories can be switched on/off.
-- Confidence threshold is configurable.
-- Hidden content can be revealed.
-- API use is disabled unless configured.
-- No content is reported to Facebook or deleted.
-
-## Contributor checklist
-1. Can this run locally?
-2. What exact data leaves the browser?
-3. Has the user been told and given control?
-4. Is content logged or persisted?
-5. Can the feature work without identity data?
+## 4. User Controls
+Users can enable/disable filtering, choose categories, adjust blocking sensitivity, toggle Ajr Layanqate3 replacement and anonymous view contribution, and reveal or re-hide any hidden item at any time.

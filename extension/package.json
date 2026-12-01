@@ -5,12 +5,18 @@
   "description": "Tathabbut reversible text filter",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build && node scripts/copy-extension-files.mjs",
+    "build": "npm run typecheck && vite build --config vite.content.config.ts && vite build && node scripts/copy-extension-files.mjs && node scripts/verify-dist.mjs",
+    "dev:build": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "verify:dist": "node scripts/verify-dist.mjs",
+    "package:release": "python scripts/package-release.py",
     "test": "vitest run",
+    "test:e2e": "npm run build && python smoke/lab.py",
     "dev": "vite"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.300",
+    "jsdom": "^29.1.1",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
     "vitest": "^3.0.5"

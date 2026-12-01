@@ -1,62 +1,53 @@
-# Tathabbut (تثبّت)
+<p align="center">
+  <img src="extension/icons/icon-128.png" width="96" alt="Tathabbut logo" />
+</p>
 
-**A privacy-conscious open-source text filter for social feeds.**
+<h1 align="center">تَثَبُّت · Tathabbut</h1>
 
-Tathabbut is a Chrome extension that locally hides text matching user-selected categories. The first target is Facebook. It never deletes posts or modifies Facebook data.
+<p align="center">
+  <strong>إضافة متصفح تحمي خصوصيتك وتُخفي أو تستبدل المحتوى المسيء على فيسبوك محلياً 100%</strong><br />
+  <strong>A privacy-first, reversible text filter for Facebook feeds — 100% local classification.</strong>
+</p>
 
-> **Hide locally. Explain clearly. Restore anytime.**
+---
 
-The Arabic name تثبّت conveys careful verification and avoiding hasty judgment. Respectful criticism is not a violation category. The initial classifier uses narrow, deterministic starter rules; it does not establish truth or intent. Misinformation filtering is not enabled by default because verification needs evidence and provenance.
+## Key Features · المزايا الرئيسية
 
-## Current status
+- **100% Local Classification · تصنيف محلي بالكامل:** All text extraction, normalization, and classification run locally in your browser. No post text, comment text, author names, or Facebook URLs ever leave your device.
+- **Arabic, Egyptian Dialect, Arabizi & English · دعم العربية واللهجة المصرية والفرانكو:** Dedicated rules for Egyptian Arabic profanity, obfuscated/split letters, Arabizi, threats, hate speech, and scam/spam patterns.
+- **Tiered Sensitivity & Controls · حساسية حجب متدرجة:** Adjust blocking sensitivity (`50%–100%`), toggle categories, and reveal or re-hide any item with one click.
+- **Optional Ajr Layanqate3 Integration · تكامل اختياري مع أجر لا ينقطع:** Optionally replace hidden content with verified reminders from [أجر لا ينقطع (Ajr Layanqate3)](https://github.com/FekyBaz/ajr_layanqate3) cached locally for 24 hours.
+- **Dark & Light Mode + Local Diagnostics · الوضع الداكن والفاتح وسجل فحص محلي:** Supports Dark/Light themes and an opt-in local-only diagnostic counter (numbers only, no text).
 
-The repository contains the initial Chrome Manifest V3 extension, optional FastAPI endpoint, CI tests/build, and project privacy/security documents. This is an early MVP and the Facebook selectors/rules need broader manual and language-aware evaluation before everyday use.
+---
 
-## Get the extension
+## Privacy & Permissions · الخصوصية والصلاحيات
 
-1. Open the latest successful [GitHub Actions workflow](https://github.com/FekyBaz/Tathabbut/actions/workflows/ci.yml).
-2. Open its run and download the `tathabbut-chrome-extension` artifact.
-3. Extract the ZIP to a folder.
-4. Visit `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose the extracted folder.
+- **`storage`:** `chrome.storage.sync` for user preferences; `chrome.storage.local` for local diagnostic counts, 24h cached reminders, and optional pending view counts.
+- **`alarms`:** Used only when `ajrContributeViews` (default: `false`, opt-in) is enabled, to flush anonymous aggregate view counts (`{ views: { "<uuid>": count } }`) every 30 minutes with `credentials: "omit"` and `referrerPolicy: "no-referrer"`.
+- **Host access (`facebook.com` & `*.facebook.com`):** Used solely to inject the local content script and stylesheet on Facebook pages.
 
-The artifact is created by CI after tests and package-layout checks pass.
+See [Privacy Policy](docs/PRIVACY.md), [Chrome Web Store Listing](docs/STORE_LISTING.md), [Responsible Filtering](docs/RESPONSIBLE_FILTERING.md), and [Threat Model](docs/THREAT_MODEL.md).
 
-## Run locally
+---
 
-Extension:
+## Install Unpacked · التثبيت المحلي
+
+1. Build from source below, or extract `release/tathabbut-local-rc1-0.1.0.zip`.
+2. Open `chrome://extensions/` (or `brave://extensions/`).
+3. Enable **Developer mode**, click **Load unpacked**, and select `extension/dist` (or the extracted folder).
+
+## Build, Test & Package · البناء والاختبار والتغليف
+
 ```bash
 cd extension
-npm install
+npm ci
 npm test
+npm run typecheck
 npm run build
+npm run package:release
 ```
 
-API:
-```bash
-cd backend
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
-uvicorn tathabbut_api.main:app --reload
-```
+## Contributing & Security · المساهمة والأمان
 
-Health check: `http://127.0.0.1:8000/health`.
-
-## Categories in the starter
-- Personal insults / harassment
-- Hateful or dehumanizing attacks
-- Threats of violence
-- Spam
-
-User controls include enabling/disabling filtering, selecting categories, adjusting confidence threshold, and optionally configuring a self-hosted API URL. Leaving the API blank keeps classification local.
-
-## Privacy and limitations
-Provider keys must stay on the backend, never in extension code. Only a selected text snippet and chosen categories should be sent when remote classification is explicitly configured. The backend starter makes no external model calls.
-
-Context matters: quotations, satire, reclaimed language, dialect, counterspeech, or reporting abuse can be misread by classifiers. Filtering is reversible and does not report or delete content. See [privacy](docs/PRIVACY.md), [responsible filtering](docs/RESPONSIBLE_FILTERING.md), and [threat model](docs/THREAT_MODEL.md).
-
-## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md), the [roadmap](docs/ROADMAP.md), and issue templates. License: MIT.
-
-The project draws inspiration from the general value of careful verification; it is not a religious authority and does not enforce religious rules.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE) (MIT).

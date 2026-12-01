@@ -1,21 +1,105 @@
 .tathabbut-hidden {
   position: relative !important;
-  max-height: 3.25rem !important;
-  overflow: hidden !important;
-  opacity: 0.28 !important;
-  filter: blur(3px);
 }
-.tathabbut-reveal {
+/* Collapse only the classified unit's own content. Never clip nested posts,
+   replies, or sibling comment units inside a hidden parent. */
+.tathabbut-hidden > :not(.tathabbut-reveal):not(.tathabbut-notice):not([role="article"]):not([role="comment"]):not([data-testid="comment" i]):not([data-testid^="comment-" i]):not(.comment) {
+  display: none !important;
+}
+.tathabbut-reveal,
+.tathabbut-rehide {
   position: relative;
   z-index: 2147483647;
-  margin: 0.25rem;
-  padding: 0.45rem 0.7rem;
-  border: 1px solid currentColor;
-  border-radius: 0.5rem;
-  background: Canvas;
-  color: CanvasText;
-  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin: 4px 2px;
+  margin-inline-end: 16px;
+  padding: 2px 9px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #f8f9fa;
+  color: #344054;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
   filter: none;
-  opacity: 1;
+  opacity: 0.9;
   cursor: pointer;
 }
+.tathabbut-reveal:hover,
+.tathabbut-rehide:hover {
+  opacity: 1;
+  background: #eaecf0;
+}
+@media (prefers-color-scheme: dark) {
+  .tathabbut-reveal,
+  .tathabbut-rehide {
+    border-color: #3e4042;
+    background: #242526;
+    color: #e4e6eb;
+  }
+  .tathabbut-reveal:hover,
+  .tathabbut-rehide:hover {
+    background: #3a3b3c;
+  }
+}
+.tathabbut-notice {
+  display: block;
+  position: relative;
+  z-index: 2147483647;
+  margin: 2px 0;
+  padding: 2px 4px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  line-height: 1.35;
+  filter: none;
+  opacity: 0.75;
+}
+.tathabbut-notice-ajr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.95;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.08);
+  border-inline-start: 3px solid #10b981;
+}
+.tathabbut-ajr-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 11px;
+  opacity: 0.7;
+  color: inherit;
+  text-decoration: none;
+}
+.tathabbut-ajr-source:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+@media (prefers-color-scheme: dark) {
+  .tathabbut-notice-ajr {
+    background: #12231b;
+    border-inline-start-color: #2ea06b;
+    color: #e6f4ec;
+  }
+  .tathabbut-ajr-source {
+    color: #8fd1b0;
+  }
+}
+.tathabbut-reveal:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.tathabbut-hidden-text { display: inline; }
