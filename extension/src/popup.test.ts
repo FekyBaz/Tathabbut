@@ -189,8 +189,10 @@ describe("popup save flow", () => {
     expect(set).toHaveBeenCalledWith({
       tathabbutSettings: {
         enabled: true,
+        replaceWithAjr: false,
+        ajrContributeViews: false,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
-        threshold: 0.9,
+        threshold: 0.59,
         language: "en"
       }
     });
@@ -207,6 +209,8 @@ describe("popup save flow", () => {
     expect(mocks().set).toHaveBeenCalledWith({
       tathabbutSettings: {
         enabled: true,
+        replaceWithAjr: false,
+        ajrContributeViews: false,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.85,
         language: "ar"
@@ -219,6 +223,8 @@ describe("popup save flow", () => {
     await loadPopupModule();
     expect(storedSettings).toEqual({
       enabled: true,
+      replaceWithAjr: false,
+      ajrContributeViews: false,
       enabledCategories: ["harassment", "hate", "threats", "spam"],
       threshold: 0.85,
       language: "en"
@@ -255,7 +261,7 @@ describe("popup language", () => {
     expect(document.documentElement.lang).toBe("ar");
     expect(document.title).toBe("إعدادات تثبّت");
     expect(text("save")).toBe("حفظ الإعدادات");
-    expect(text("thresholdLabel")).toContain("عتبة قوة القاعدة");
+    expect(text("thresholdLabel")).toContain("حساسية الحجب");
     expect(text("st-started")).toContain("لا يوجد تقرير");
   });
 

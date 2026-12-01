@@ -2,6 +2,7 @@ import { CATEGORIES, DEFAULT_SETTINGS, classifyLocally, decidePolicy, normalizeF
 import { DEBUG_FLAG_KEY, STATUS_KEY, type ContentStatus } from "./diagnostics";
 import { pickLanguage, t } from "./i18n";
 import { BoundedTaskQueue, fingerprintText, normalizeText } from "./text-engine";
+import { isValidUuid, nextAjrItem, prefetchAjrPool } from "./ajr";
 
 const ARTICLE_SELECTOR = '[role="article"]';
 // Semantic fallback units cover common web comments and standalone text blocks
@@ -712,6 +713,16 @@ export function reveal(element: Element, reason = "reconsideration"): void {
   releaseHiddenTarget(owner, target, false);
 }
 
+function rehideFromButton(target: Element, button: HTMLButtonElement): void {
+  if (disposed) {
+    lifecycleGuard("rehideFromButton");
+    return;
+  }
+  button.remove();
+  manualReveals.delete(target);
+  scan();
+}
+
 function revealFromButton(owner: Element, target: Element): void {
   if (disposed) {
     lifecycleGuard("revealFromButton");
@@ -720,6 +731,19 @@ function revealFromButton(owner: Element, target: Element): void {
   debugLog("reveal", { candidateId: diagnosticCandidateId(owner), reason: "user-click",
     connected: target.isConnected });
   releaseHiddenTarget(owner, target, true);
+  if (target.isConnected && target.parentElement) {
+    const next = target.nextElementSibling;
+    if (!next || !next.classList.contains("tathabbut-rehide")) {
+      const strings = t(settings.language);
+      const rehideBtn = document.createElement("button");
+      rehideBtn.type = "button";
+      rehideBtn.className = "tathabbut-rehide";
+      rehideBtn.textContent = strings.rehideLabel;
+      rehideBtn.setAttribute("aria-label", strings.rehideLabel);
+      rehideBtn.addEventListener("click", () => rehideFromButton(target, rehideBtn), { once: true });
+      target.insertAdjacentElement("afterend", rehideBtn);
+    }
+  }
 }
 
 interface Decision {
@@ -849,9 +873,33 @@ export function applyResult(element: Element, result: Classification, candidateI
     target.setAttribute("data-tathabbut-hidden", "true");
     const strings = t(settings.language);
     const notice = document.createElement("span");
-    notice.className = "tathabbut-notice";
+    notice.className = settings.replaceWithAjr ? "tathabbut-notice tathabbut-notice-ajr" : "tathabbut-notice";
     notice.setAttribute("lang", settings.language === "ar" ? "ar" : "en");
-    notice.textContent = strings.noticeHidden + " " + strings.noticeSupport;
+    if (settings.replaceWithAjr) {
+      const ajr = nextAjrItem();
+      const quoteSpan = document.createElement("span");
+      quoteSpan.textContent = `«${ajr.text}»`;
+      notice.appendChild(quoteSpan);
+      const sourceLink = document.createElement("a");
+      sourceLink.className = "tathabbut-ajr-source";
+      sourceLink.href = ajr.url || "https://ajr-layanqate3.vercel.app";
+      sourceLink.target = "_blank";
+      sourceLink.rel = "noopener noreferrer";
+      sourceLink.textContent = settings.language === "ar" ? "أجر لا ينقطع" : "Ajr Layanqate3";
+      notice.appendChild(sourceLink);
+      if (settings.ajrContributeViews === true && isValidUuid(ajr.id) && (target as HTMLElement).dataset?.tathabbutAjrCounted !== "1") {
+        if ((target as HTMLElement).dataset) {
+          (target as HTMLElement).dataset.tathabbutAjrCounted = "1";
+        }
+        try {
+          void chrome.runtime?.sendMessage?.({ type: "AJR_RECORD_VIEW", submissionId: ajr.id });
+        } catch {
+          // Ignore messaging errors if extension context was invalidated.
+        }
+      }
+    } else {
+      notice.textContent = strings.noticeHidden + " " + strings.noticeSupport;
+    }
     const button = document.createElement("button");
     button.type = "button";
     button.className = "tathabbut-reveal";
@@ -941,7 +989,7 @@ export function evaluate(element: Element, trigger: "scan" | "mutation" = "scan"
     reveal(element, "empty-text");
     stats.skipped += 1;
     stats.skippedEmpty += 1;
-    stats.lastReason = "empty-text";
+    if (stats.lastReason === "none") stats.lastReason = "empty-text";
     void persistStatus(false);
     debugCandidateSkip(element, `empty-text:${settingsVersion}`, { candidateId, reason: "empty-text", trigger });
     return;
@@ -960,7 +1008,7 @@ export function evaluate(element: Element, trigger: "scan" | "mutation" = "scan"
   if (previous?.fingerprint === fingerprint && previous.settingsVersion === settingsVersion) {
     stats.skipped += 1;
     stats.skippedUnchanged += 1;
-    stats.lastReason = "unchanged";
+    if (stats.lastReason === "none") stats.lastReason = "unchanged";
     void persistStatus(false);
     debugCandidateSkip(element, `unchanged:${settingsVersion}`, { candidateId, reason: "unchanged",
       textLength: text.length, trigger });
@@ -1096,8 +1144,13 @@ async function loadSettings(): Promise<void> {
           : [...DEFAULT_SETTINGS.enabledCategories],
         threshold: typeof candidate.threshold === "number" && candidate.threshold >= 0 && candidate.threshold <= 1
           ? candidate.threshold : DEFAULT_SETTINGS.threshold,
-        language: pickLanguage(candidate.language)
+        language: pickLanguage(candidate.language),
+        replaceWithAjr: typeof candidate.replaceWithAjr === "boolean" ? candidate.replaceWithAjr : DEFAULT_SETTINGS.replaceWithAjr,
+        ajrContributeViews: typeof candidate.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews
       };
+      if (settings.replaceWithAjr) {
+        void prefetchAjrPool();
+      }
     } else {
       settings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories] };
     }

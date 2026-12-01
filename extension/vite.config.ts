@@ -14,7 +14,8 @@ export default defineConfig({
     modulePreload: false,
     rollupOptions: {
       input: {
-        popup: sourceRoot + "/popup.html"
+        popup: sourceRoot + "/popup.html",
+        background: sourceRoot + "/background.ts"
       },
       output: {
         entryFileNames: "[name].js",

@@ -18,6 +18,8 @@ function applyDocumentLanguage(): void {
 }
 
 const enabled = byId<HTMLInputElement>("enabled");
+const replaceWithAjr = byId<HTMLInputElement>("replaceWithAjr");
+const ajrContributeViews = byId<HTMLInputElement>("ajrContributeViews");
 const threshold = byId<HTMLInputElement>("threshold");
 const thresholdValue = byId<HTMLElement>("thresholdValue");
 const status = byId<HTMLElement>("status");
@@ -42,6 +44,8 @@ function settingsFromStored(value: unknown): UserSettings {
   const candidate = value && typeof value === "object" ? value as Partial<UserSettings> : undefined;
   return {
     enabled: typeof candidate?.enabled === "boolean" ? candidate.enabled : DEFAULT_SETTINGS.enabled,
+    replaceWithAjr: typeof candidate?.replaceWithAjr === "boolean" ? candidate.replaceWithAjr : DEFAULT_SETTINGS.replaceWithAjr,
+    ajrContributeViews: typeof candidate?.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews,
     enabledCategories: Array.isArray(candidate?.enabledCategories)
       ? candidate.enabledCategories.filter((item): item is Category =>
           DEFAULT_SETTINGS.enabledCategories.includes(item as Category))
@@ -74,6 +78,8 @@ function renderTexts(): void {
   applyDocumentLanguage();
   byId("appSubtitle").textContent = strings.appSubtitle;
   byId("enabledLabel").textContent = strings.enableFiltering;
+  byId("replaceWithAjrLabel").textContent = strings.replaceWithAjrLabel;
+  byId("ajrContributeViewsLabel").textContent = strings.ajrContributeViewsLabel;
   byId("categoriesLegend").textContent = strings.categoriesLegend;
   byId("cat-harassment").textContent = strings.categoryHarassment;
   byId("cat-hate").textContent = strings.categoryHate;
@@ -97,6 +103,15 @@ function renderTexts(): void {
   byId("dt-source").textContent = strings.rowSource;
   byId("tabNote").textContent = strings.tabNote;
   byId("refreshStatus").textContent = strings.refreshButton;
+}
+
+function sensitivityToThreshold(sensitivityPercent: number): number {
+  const clamped = Math.min(99, Math.max(50, Math.round(sensitivityPercent)));
+  return Number(((149 - clamped) / 100).toFixed(2));
+}
+
+function thresholdToSensitivity(thresholdValue: number): number {
+  return Math.min(99, Math.max(50, 149 - Math.round(thresholdValue * 100)));
 }
 
 function reflectThreshold(): void {
@@ -184,7 +199,9 @@ async function load(): Promise<void> {
     lang = pickLanguage(value.language);
     renderTexts();
     enabled.checked = value.enabled;
-    threshold.value = String(Math.round(value.threshold * 100));
+    replaceWithAjr.checked = Boolean(value.replaceWithAjr);
+    ajrContributeViews.checked = Boolean(value.ajrContributeViews);
+    threshold.value = String(thresholdToSensitivity(value.threshold));
     languageSelect.value = lang;
     document.querySelectorAll<HTMLInputElement>('input[name="category"]').forEach((input) => {
       input.checked = value.enabledCategories.includes(input.value as Category);
@@ -207,8 +224,10 @@ byId<HTMLButtonElement>("save").addEventListener("click", async () => {
   try {
     const value: UserSettings = {
       enabled: enabled.checked,
+      replaceWithAjr: replaceWithAjr.checked,
+      ajrContributeViews: ajrContributeViews.checked,
       enabledCategories: selectedCategories(),
-      threshold: Number(threshold.value) / 100,
+      threshold: sensitivityToThreshold(Number(threshold.value)),
       language: pickLanguage(languageSelect.value)
     };
     await chrome.storage.sync.set({ tathabbutSettings: value });

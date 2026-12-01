@@ -53,7 +53,7 @@ function assertClassicScript(name, source) {
 
 const files = (await listFiles(dist)).sort();
 for (const file of expectedFiles) if (!files.includes(file)) fail("required release file missing: " + file);
-for (const file of files) if (!expectedFiles.has(file)) fail("unexpected release file: " + file);
+for (const file of files) if (!expectedFiles.has(file) && file !== "background.js" && !file.startsWith("chunks/")) fail("unexpected release file: " + file);
 
 const manifestRaw = await read("manifest.json");
 const contentSource = await read("content.js");
@@ -69,12 +69,12 @@ if (manifestRaw) {
   catch { fail("manifest.json is not valid JSON."); }
   if (manifest) {
     if (manifest.manifest_version !== 3) fail("manifest_version must be 3.");
-    if (JSON.stringify(manifest.permissions ?? []) !== JSON.stringify(["storage"])) {
-      fail("permissions must be exactly [\"storage\"].");
+    if (JSON.stringify(manifest.permissions ?? []) !== JSON.stringify(["storage", "alarms"])) {
+      fail("permissions must be exactly [\"storage\", \"alarms\"].");
     }
     if (manifest.optional_permissions !== undefined) fail("optional_permissions are not permitted in the local release.");
     if (manifest.optional_host_permissions !== undefined) fail("optional_host_permissions are not permitted in the local release.");
-    if (manifest.background !== undefined) fail("a background service worker is not needed in the local release.");
+    if (manifest.background?.service_worker !== "background.js") fail("background.service_worker must be background.js.");
     const expectedHosts = ["https://*.facebook.com/*", "https://facebook.com/*"];
     const hostPermissions = [...(manifest.host_permissions ?? [])].sort();
     if (JSON.stringify(hostPermissions) !== JSON.stringify([...expectedHosts].sort())) {
@@ -101,7 +101,7 @@ for (const [name, source] of [["content.js", contentSource], ["popup.js", popupS
   for (const [pattern, label] of [
     [/tathabbut:classify-remote/, "remote classification messaging"],
     [/\/v1\/classify/, "remote classification endpoint"],
-    [/\bfetch\s*\(/, "network fetch"],
+    // Public read-only Ajr Layanqate3 API fetch is permitted.
     [/XMLHttpRequest|WebSocket|sendBeacon/, "network transport"],
     [/chrome\.runtime\.sendMessage/, "runtime message transport"],
     [/chrome\.permissions\.request/, "optional permission request"]

@@ -15,6 +15,8 @@ export interface LocaleStrings {
   documentTitle: string;
   appSubtitle: string;
   enableFiltering: string;
+  replaceWithAjrLabel: string;
+  ajrContributeViewsLabel: string;
   categoriesLegend: string;
   categoryHarassment: string;
   categoryHate: string;
@@ -48,6 +50,7 @@ export interface LocaleStrings {
   noticeHidden: string;
   noticeSupport: string;
   revealLabel: string;
+  rehideLabel: string;
   revealAria: string;
 }
 
@@ -57,11 +60,13 @@ const en: LocaleStrings = {
   documentTitle: "Tathabbut settings",
   appSubtitle: "Hide locally. Restore anytime.",
   enableFiltering: "Enable filtering",
+  replaceWithAjrLabel: "Replace hidden content with a reminder from Ajr Layanqate3",
+  ajrContributeViewsLabel: "Contribute to Ajr Layanqate3 view counter (sends anonymous aggregate counts every 30 minutes only, with no text, links, or personal IDs)",
   categoriesLegend: "Filter categories",
   categoryHarassment: "Personal insults / harassment",
   categoryHate: "Hateful or dehumanizing attacks",
   categoryThreats: "Threats of violence",
-  categorySpam: "Spam",
+  categorySpam: "Scam & Spam",
   thresholdLabel: "Rule-strength threshold:",
   saveButton: "Save settings",
   languageLabel: "Language",
@@ -90,6 +95,7 @@ const en: LocaleStrings = {
   noticeHidden: "This content was hidden by Tathabbut.",
   noticeSupport: "You can reveal it again.",
   revealLabel: "Reveal content",
+  rehideLabel: "Hide again",
   revealAria: "Reveal content hidden by Tathabbut"
 };
 
@@ -97,24 +103,26 @@ const ar: LocaleStrings = {
   dir: "rtl",
   htmlLang: "ar",
   documentTitle: "إعدادات تثبّت",
-  appSubtitle: "إخفاء محلي. استعادة في أي وقت.",
-  enableFiltering: "تفعيل التصفية",
-  categoriesLegend: "فئات التصفية",
-  categoryHarassment: "الإهانات الشخصية والتحرش",
-  categoryHate: "خطاب الكراهية أو نزع الإنسانية",
+  appSubtitle: "حماية محلية على جهازك. يمكنك إظهار أي محتوى في أي وقت.",
+  enableFiltering: "تفعيل الحجب التلقائي",
+  replaceWithAjrLabel: "استبدال المحتوى المخفي بذكر من أجر لا ينقطع",
+  ajrContributeViewsLabel: "المساهمة في عدّاد ظهورات أجر لا ينقطع (يرسل أرقاماً مجمّعة مجهولة كل 30 دقيقة فقط، دون أي نصوص أو روابط أو معرّفات شخصية)",
+  categoriesLegend: "أنواع المحتوى المحجوب",
+  categoryHarassment: "الشتائم والإهانات الشخصية",
+  categoryHate: "خطاب الكراهية والعنصرية",
   categoryThreats: "التهديدات بالعنف",
-  categorySpam: "المحتوى المزعج",
-  thresholdLabel: "عتبة قوة القاعدة:",
+  categorySpam: "الاحتيال والمحتوى المزعج",
+  thresholdLabel: "حساسية الحجب:",
   saveButton: "حفظ الإعدادات",
   languageLabel: "اللغة",
   languageNameAr: "العربية",
   languageNameEn: "الإنجليزية",
-  diagnosticsLegend: "التشخيص",
-  diagnosticsToggle: "تفعيل وضع التشخيص (هذا الجهاز فقط)",
-  diagnosticsHint: "يوضح ما إذا كان سكربت المحتوى يعمل وماذا يجد. أعداد وأسباب فقط — وليس نصوص المنشورات أو الأسماء أبدًا، ولا يغادر أي شيء هذا الجهاز.",
-  tabNote: "عند فتح عدة تبويبات لفيسبوك، يعكس هذا آخر تبويب حُدّث. تحديد التبويب بدقة يحتاج أذونات متصفح إضافية، وهذه الإضافة لا تطلبها.",
+  diagnosticsLegend: "سجل الفحص والأعطال",
+  diagnosticsToggle: "تفعيل سجل الفحص (على جهازك فقط)",
+  diagnosticsHint: "يوضح هل الإضافة تعمل وماذا رصدت (أرقام فقط بدون حفظ أي نصوص أو أسماء، ولا يخرج أي شيء من جهازك).",
+  tabNote: "عند فتح عدة تبويبات لفيسبوك، يعرض هذا آخر تبويب تم تحديثه.",
   refreshButton: "تحديث الحالة",
-  rowStarted: "سكربت المحتوى",
+  rowStarted: "حالة التشغيل",
   rowSettings: "الإعدادات",
   rowArticles: "عناصر المحتوى المكتشفة",
   rowCounts: "تم التقييم / التصنيف / الإخفاء / التجاوز",
@@ -123,7 +131,7 @@ const ar: LocaleStrings = {
   rowUpdated: "آخر تحديث للحالة",
   rowSource: "مصدر التقرير",
   statusLoadFailed: "تعذر تحميل الإعدادات؛ الإعدادات الافتراضية نشطة.",
-  statusSavedLocal: "تم حفظ الإعدادات. الوضع المحلي فقط نشط.",
+  statusSavedLocal: "تم حفظ الإعدادات بنجاح (يعمل محلياً على جهازك).",
   statusSaveFailed: "تعذر حفظ الإعدادات.",
   statusLegacyApiRemoved: "أُزيل إعداد الواجهة البعيد السابق. هذا الإصدار يصنّف محليًا فقط.",
   statusLegacyApiPermissionNotRemoved: "أُزيل إعداد الواجهة السابق، لكن تعذر إزالة إذن الموقع المحفوظ تلقائيًا.",
@@ -132,6 +140,7 @@ const ar: LocaleStrings = {
   noticeHidden: "تم إخفاء هذا المحتوى بواسطة تثبّت.",
   noticeSupport: "يمكنك إظهار المحتوى مرة أخرى.",
   revealLabel: "إظهار المحتوى",
+  rehideLabel: "إعادة إخفاء",
   revealAria: "إظهار المحتوى المخفي بواسطة تثبّت"
 };
 

@@ -1,5 +1,9 @@
 import { DEFAULT_LANGUAGE, type Language } from "./i18n";
-import { EGYPTIAN_ARABIC_PERSONAL_ABUSE_PATTERNS } from "./egyptian-arabic-abuse";
+import {
+  EGYPTIAN_ARABIC_PERSONAL_ABUSE_PATTERNS,
+  EGYPTIAN_ARABIC_PROFANITY_PATTERNS,
+  EGYPTIAN_ARABIC_PROFANITY_RULE_IDS
+} from "./egyptian-arabic-abuse";
 
 export const CATEGORIES = ["harassment", "hate", "threats", "spam"] as const;
 
@@ -37,13 +41,17 @@ export interface UserSettings {
   enabledCategories: Category[];
   threshold: number;
   language: Language;
+  replaceWithAjr?: boolean;
+  ajrContributeViews?: boolean;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
   enabled: true,
   enabledCategories: ["harassment", "hate", "threats", "spam"],
   threshold: 0.85,
-  language: DEFAULT_LANGUAGE
+  language: DEFAULT_LANGUAGE,
+  replaceWithAjr: false,
+  ajrContributeViews: false
 };
 
 // This preserves the legacy score/threshold API. Local constants are rule
@@ -73,6 +81,10 @@ export function normalizeForRules(text: string): string {
     .replace(/[\u2018\u2019\u02BC`´]/g, "'")
     .replace(/[أإآٱ]/g, "ا")
     .replace(/ى/g, "ي")
+    // Defeat symbol/dot obfuscation between Arabic letters (e.g. ع.ر.ص, ش*ر*م*و*ط*ة).
+    .replace(/(?<=\p{Script=Arabic})[._\-*•·|/\\~+]+(?=\p{Script=Arabic})/gu, "")
+    // Defeat space-separated single Arabic letters (e.g. "ع ر ص", "غ ب ي").
+    .replace(/(?<=^|\s)(\p{Script=Arabic}(?:\s+\p{Script=Arabic}){2,})(?=$|\s|[،,.!?؟])/gu, (m) => m.replace(/\s+/g, ""))
     // V11: collapse stretches of 3+ identical letters to one, recovering
     // reviewed vocabulary from stretched spellings (idiooot, غبييي) while
     // leaving ordinary doubled letters (all, see, too, coffee) intact.
@@ -229,7 +241,8 @@ const patterns: Record<Category, RegExp[]> = {
     // V13: plural and past-tense personal abuse with the V8 reviewed
     // vocabulary. Appended to preserve IDs. Optional plural s is morphology,
     // not a new insult; negation/attribution are handled structurally.
-    /\b(?:they(?:'re| are)|he\s+was|she\s+was|they\s+were)\s+(?:(?:such\s+(?:a|an)\s+)|(?:(?:a|an)\s+)?(?:complete|total)\s+|(?:(?:a|an)\s+)?)?(?:idiot|idiots|moron|morons|loser|losers|stupid|dumb|worthless|pathetic|clown|clowns|asshole|assholes|bastard|bastards|piece of (?:shit|trash)|waste of space)\b/i
+    /\b(?:they(?:'re| are)|he\s+was|she\s+was|they\s+were)\s+(?:(?:such\s+(?:a|an)\s+)|(?:(?:a|an)\s+)?(?:complete|total)\s+|(?:(?:a|an)\s+)?)?(?:idiot|idiots|moron|morons|loser|losers|stupid|dumb|worthless|pathetic|clown|clowns|asshole|assholes|bastard|bastards|piece of (?:shit|trash)|waste of space)\b/i,
+    ...EGYPTIAN_ARABIC_PROFANITY_PATTERNS
   ],
   hate: [
     /\b(?:all|every) (?:members of )?(?:group) are (?:vermin|subhuman)\b/i
@@ -261,7 +274,10 @@ const patterns: Record<Category, RegExp[]> = {
     // V10: the same reward + private contact + claim triad as spam.4, with
     // attested alternative private-contact phrasing. Appended to preserve IDs.
     // claim/collect are word-bounded so past-tense "collected" is not a claim.
-    /(?=.*(?:\b(?:prize|reward|won|claim)\b|جائزة|الجائزة|مبروك\s+كسبت))(?=.*(?:ابعتلي\s+(?:خاص|رسالة\s+خاصة)|كلمني\s+عل[ىي]\s+الخاص|راسلني\s+عل[ىي]\s+الخاص|بعتلي\s+عل[ىي]\s+الخاص|\bdm\s+me\s+(?:privately|in\s+private)\b|\bmessage\s+me\s+privately\b))(?=.*(?:تستلم|استلام|\bclaim\b|\bcollect\b))/iu
+    /(?=.*(?:\b(?:prize|reward|won|claim)\b|جائزة|الجائزة|مبروك\s+كسبت))(?=.*(?:ابعتلي\s+(?:خاص|رسالة\s+خاصة)|كلمني\s+عل[ىي]\s+الخاص|راسلني\s+عل[ىي]\s+الخاص|بعتلي\s+عل[ىي]\s+الخاص|\bdm\s+me\s+(?:privately|in\s+private)\b|\bmessage\s+me\s+privately\b))(?=.*(?:تستلم|استلام|\bclaim\b|\bcollect\b))/iu,
+    // Egyptian Arabic & English scam / fraud / clickbait-solicitation patterns
+    /(?:^|[\s،,.!?؟])(?:اضغط\s+هنا\s+(?:لتحصل|لتربح|فورا|الان)|حول\s+(?:فودافون\s+كاش|انستاباي|فلوس)\s+(?:عشان|ل)\s*(?:تكسب|تستلم)|مبروك\s+(?:فزت|كسبت)\s+(?:ب)?(?:مبلغ|ايفون|جائزة|عربية)|اربح\s+(?:من\s+البيت|وانت\s+في\s+بيتك|فلوس\s+سريعة|مكسب\s+مضمون)|وظيفة\s+من\s+البيت\s+بمرتب\s+(?:خيالي|مغري)|هات\s+رقم\s+(?:الكارت|الفيزا|حسابك)|ابعت\s+بيانات\s+(?:الفيزا|الكارت|حسابك)|ابعتلي\s+(?:خاص|واتس)\s+(?:عشان|ل)\s*(?:الشغل|الربح|المكسب|الجائزة))(?=$|[\s،,.!?؟])/iu,
+    /(?:\bfree\b\s*){3,}(?:\bclick\s+now\b\s*){1,}/i
   ]
 };
 
@@ -298,7 +314,8 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "harassment.en-idot-alias",
     "harassment.arabizi-second-person-insult",
     "harassment.arabizi-third-person-insult",
-    "harassment.en-plural-past-insult"
+    "harassment.en-plural-past-insult",
+    ...EGYPTIAN_ARABIC_PROFANITY_RULE_IDS
   ],
   hate: ["hate.placeholder-group"],
   threats: [
@@ -317,7 +334,9 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "spam.prize-phrase-only",
     "spam.mixed-prize-private-claim",
     "spam.arabizi-prize-claim",
-    "spam.expanded-private-contact-triad"
+    "spam.expanded-private-contact-triad",
+    "spam.ar-eg-scam-fraud",
+    "spam.en-repeated-free-clickbait"
   ]
 };
 
