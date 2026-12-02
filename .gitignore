@@ -20,3 +20,7 @@ extension/smoke/smoke_log.txt
 extension/smoke/live_log.txt
 extension/smoke/lab-report.json
 extension/smoke/artifacts/
+
+extension/dist-firefox/
+release/tathabbut-firefox-source-*.zip
+release/tathabbut-firefox-source-*.zip.sha256

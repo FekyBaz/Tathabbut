@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import manifest from "../manifest.json";
+// @ts-expect-error ESM script without .d.ts
+import { transformManifestForFirefox, verifyFirefoxManifest } from "../scripts/build-firefox.mjs";
 
 /**
  * Guards the Facebook host scope: the extension must inject on every
@@ -48,6 +50,15 @@ describe("manifest host scope", () => {
       "128": "icons/icon-128.png"
     });
     expect(hostPermissions().sort()).toEqual(["https://*.facebook.com/*", "https://facebook.com/*"].sort());
+  });
+
+  it("transforms manifest for Firefox without mutating Chrome/Edge manifest", () => {
+    const fx = transformManifestForFirefox(manifest);
+    expect(verifyFirefoxManifest(fx)).toEqual([]);
+    expect(fx.background).toEqual({ scripts: ["background.js"], type: "module" });
+    expect(fx.browser_specific_settings?.gecko?.id).toBe("tathabbut@fekybaz.github.io");
+    expect(fx.browser_specific_settings?.gecko_android?.strict_min_version).toBe("142.0");
+    expect((manifest as { background?: { service_worker?: string } }).background?.service_worker).toBe("background.js");
   });
 
   it("stays https-only with no broad patterns", () => {

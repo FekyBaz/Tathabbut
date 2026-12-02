@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit",
     "verify:dist": "node scripts/verify-dist.mjs",
     "package:release": "python scripts/package-release.py",
+    "build:firefox": "npm run build && node scripts/build-firefox.mjs",
+    "package:firefox": "python scripts/package-firefox.py",
     "test": "vitest run",
     "test:e2e": "npm run build && python smoke/lab.py",
     "dev": "vite"
