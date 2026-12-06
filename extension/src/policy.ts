@@ -59,6 +59,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
 // evidence may auto-hide or must abstain to REVIEW.
 const CONTEXTUAL_RULE_IDS: ReadonlySet<string> = new Set([
   "harassment.ambiguous-mockery", // sarcasm/mockery without an explicit addressee
+  "harassment.ar-eg-mental-health-contextual", // mental-health term is not insulting evidence alone
   "hate.placeholder-group",       // placeholder word "group" does not identify an identity
   "spam.generic-promotion",       // a generic phrase can also occur in legitimate promotion
   "spam.prize-phrase-only"        // a prize phrase alone lacks solicitation/deception context
@@ -66,6 +67,7 @@ const CONTEXTUAL_RULE_IDS: ReadonlySet<string> = new Set([
 
 const CONTEXTUAL_RULE_REASONS: Readonly<Record<string, string>> = {
   "harassment.ambiguous-mockery": "Mockery phrase is context-dependent and has no explicit target.",
+  "harassment.ar-eg-mental-health-contextual": "Mental-health wording is context-dependent and not abuse evidence alone.",
   "hate.placeholder-group": "The literal group placeholder does not identify a protected group.",
   "spam.generic-promotion": "Generic promotion wording lacks enough evidence for automatic spam hiding.",
   "spam.prize-phrase-only": "Prize wording alone does not establish deceptive or unsolicited solicitation."
@@ -81,8 +83,14 @@ export function normalizeForRules(text: string): string {
     .replace(/[\u2018\u2019\u02BC`´]/g, "'")
     .replace(/[أإآٱ]/g, "ا")
     .replace(/ى/g, "ي")
-    // Defeat symbol/dot obfuscation between Arabic letters (e.g. ع.ر.ص, ش*ر*م*و*ط*ة).
-    .replace(/(?<=\p{Script=Arabic})[._\-*•·|/\\~+]+(?=\p{Script=Arabic})/gu, "")
+    // Convert ellipsis/multi-dot separators between words into spaces.
+    .replace(/\.{2,}/g, " ")
+    // Defeat symbol obfuscation inside Arabic words (e.g. ع.ر.ص, ش*ر*م*و*ط*ة, غب.ي->غبي) while a sentence-period
+    // is NOT merged across (protocol rule #7: انت غبي.الخ must not merge into انت غبيالخ).
+    .replace(/(?<=\p{Script=Arabic})[_\-*•·|/\\~+]+(?=\p{Script=Arabic})/gu, "")
+    // dot-obfuscation inside a token: don't remove "." when it ends a word before another word.
+    .replace(/(?<=\p{Script=Arabic})(?<!\p{Script=Arabic}{3})\.(?=\p{Script=Arabic})(?![\s،,.!?؟]|$)/gu, "")
+    .replace(/(?<=\p{Script=Arabic})\.(?=\p{Script=Arabic}(?=$|\s|[،,.!?؟]))/gu, "")
     // Defeat space-separated single Arabic letters (e.g. "ع ر ص", "غ ب ي").
     .replace(/(?<=^|\s)(\p{Script=Arabic}(?:\s+\p{Script=Arabic}){2,})(?=$|\s|[،,.!?؟])/gu, (m) => m.replace(/\s+/g, ""))
     // V11: collapse stretches of 3+ identical letters to one, recovering
@@ -242,7 +250,10 @@ const patterns: Record<Category, RegExp[]> = {
     // vocabulary. Appended to preserve IDs. Optional plural s is morphology,
     // not a new insult; negation/attribution are handled structurally.
     /\b(?:they(?:'re| are)|he\s+was|she\s+was|they\s+were)\s+(?:(?:such\s+(?:a|an)\s+)|(?:(?:a|an)\s+)?(?:complete|total)\s+|(?:(?:a|an)\s+)?)?(?:idiot|idiots|moron|morons|loser|losers|stupid|dumb|worthless|pathetic|clown|clowns|asshole|assholes|bastard|bastards|piece of (?:shit|trash)|waste of space)\b/i,
-    ...EGYPTIAN_ARABIC_PROFANITY_PATTERNS
+    ...EGYPTIAN_ARABIC_PROFANITY_PATTERNS,
+    // Protocol rule #6: bare mental-health term is contextual REVIEW, never auto-hide.
+    // Personal-target escalation remains handled by the TARGETED insult rules above.
+    /(?<!\p{L})مريض\s+نفسي(?!\p{L})/u
   ],
   hate: [
     /\b(?:all|every) (?:members of )?(?:group) are (?:vermin|subhuman)\b/i
@@ -315,7 +326,8 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "harassment.arabizi-second-person-insult",
     "harassment.arabizi-third-person-insult",
     "harassment.en-plural-past-insult",
-    ...EGYPTIAN_ARABIC_PROFANITY_RULE_IDS
+    ...EGYPTIAN_ARABIC_PROFANITY_RULE_IDS,
+    "harassment.ar-eg-mental-health-contextual"
   ],
   hate: ["hate.placeholder-group"],
   threats: [

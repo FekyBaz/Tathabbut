@@ -214,7 +214,7 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   new RegExp(`${BOUNDARY_START}(?:هو|هي|هم|هما)\\s+(?:${TARGETED_EGYPTIAN_INSULTS})${BOUNDARY_END}`, "u"),
   // 7. Standalone or demonstrative/nominal Egyptian Arabic put-downs (ساذج، جهل، فاشل ادج، الفشل بنفسه، قمة الفشل)
   new RegExp(`${BOUNDARY_START}(?<!(?:مش|موش|ليس|ليست|لست|غير)\\s+)(?:ساذج[هة]?|جهل|فاشل\\s+ادج|الفشل\\s+بنفسه|قمة\\s+(?:ال)?فشل)${BOUNDARY_END}`, "u"),
-  new RegExp(`${BOUNDARY_START}(?:ده|دي|دا|كلامك|تفكيرك|رايك|عقلك|شخص|انسان|واحد|واحد[هة]|راجل|ست|بني\\s+ادم)\\s+(?:قمة\\s+)?(?:ال)?(?:غبي[هة]?|فاشل[هة]?|جاهل[هة]?|ساذج[هة]?|جهل|فشل|غباء|تخلف|هبل|عبط|سفال[هة]|وقاح[هة]|قذار[هة]|وساخ[هة])${BOUNDARY_END}`, "u"),
+  new RegExp(`${BOUNDARY_START}(?<!الفيلم\\s)(?<!الموبايل\\s)(?<!الشغل\\s)(?<!الاسلوب\\s)(?<!السيما\\s)(?:ده|دي|دا|كلامك|تفكيرك|رايك|عقلك|شخص|انسان|واحد|واحد[هة]|راجل|ست|بني\\s+ادم)\\s+(?:قمة\\s+)?(?:ال)?(?:غبي[هة]?|فاشل[هة]?|جاهل[هة]?|ساذج[هة]?|جهل|فشل(?!\\s+كبير\\s+في\\s+التخطيط)|غباء|تخلف|هبل|عبط|سفال[هة]|وقاح[هة]|قذار[هة]|وساخ[هة])${BOUNDARY_END}`, "u"),
   // 8. Egyptian Arabizi (Franco) profanity
   /\b(?:kosomak|kosomk|kos\s*omak|kos\s*omk|ksmk|ksmak|kos\s*o5tak|kos\s*okhtak|5awal|khawal|3ars|m3aras|sharmota|sharmoota|metnak|metnaka|ebn\s+el\s+(?:kalb|wes5a|weskha|sharmota|metnaka|3ars)|bent\s+el\s+(?:kalb|wes5a|weskha|sharmota|metnaka)|yel3an\s+(?:abook|abok|omak|denak|deenak)|yelen\s+abook)\b/i
 ];
