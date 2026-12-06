@@ -6,6 +6,9 @@
 > والـ diagnostics من `category.N` (مشتق من الموضع) إلى `category.meaning`
 > (ثابت ودلالي).
 
+> **更正（2026-12-07）:** 上述表格写于 `fix/dom-reveal-lifecycle` 较简洁版本。当前 `fix/dom-reveal-lifecycle`（含 `feat-ajr...`）实测计数为
+> **harassment=39, hate=1, threats=8, spam=8**（`patternCount === RULE_IDS.length`，有集成测试）。**`hate` 在本分支只有 `hate.placeholder-group`**（`hate.ar-eg-*` 出现在 `main` 分支，不在 `fix`）。`harassment.ar-eg-*` 本分支 10 条 + `harassment.ar-eg-mental-health-contextual`。`harassment.ar-eg-nominal-putdown` 已按 `eval/RULE_CHANGE_PROTOCOL.md` 规则 #1/#7 加检。见 `eval/PROTOCOL_COMPLIANCE_REPORT.md`。
+
 ## لماذا
 
 المعرفات الموضعية تتغير بهدوء عند إدراج نمط أو إعادة ترتيبه — أي تسجيل
