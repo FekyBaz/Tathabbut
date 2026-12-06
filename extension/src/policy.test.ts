@@ -681,4 +681,160 @@ describe("Egyptian Arabic profanity detection", () => {
     expect(shouldHide(classifyLocally("رأيك مش دقيق"), DEFAULT_SETTINGS)).toBe(false);
     expect(shouldHide(classifyLocally("أنا مختلف معاك في الرأي"), DEFAULT_SETTINGS)).toBe(false);
   });
+
+  it("hides real-world Egyptian Facebook insults while preserving benign contexts", () => {
+    for (const bad of [
+      "خرونج",
+      "خروف",
+      "حسام الديوث ليش زعلان",
+      "خرونج وخروف",
+      "هو متنكر ليه الاهبل ده",
+      "هو تيس..وليس راجل..ينقاد يقرونه المزوعه براسه",
+      "ومخبي وشك يا راجل عيب على سنك شايب وعايب",
+      "خرونج ياحسام ماشفتش مراتك جوه",
+      "انت أصلا سواق مبتفهمش"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+    for (const ok of [
+      "خروف العيد",
+      "كفايه قرف",
+      "أنا مختلف معاك",
+      "تحليلك مش دقيق"
+    ]) {
+      expect(shouldHide(classifyLocally(ok), DEFAULT_SETTINGS), ok).toBe(false);
+    }
+  });
+
+  it("handles Round 2 Egyptian insults and movie-quote exemptions", () => {
+    for (const bad of [
+      "غبى....",
+      "وأنت سائق مش بتفهم لما أنت شايف المياه كده تدخل ليه يا عاديم الفهم",
+      "فيه بهايم بتقول ان كل ده مفبرك",
+      "يا حمااااده قوم يا موكوس",
+      "انا مش مصدق بصراحه ان الاخوان شخوا كل ده",
+      "غبي ياحسن ده هيوديك للهاوية",
+      "والله غبي",
+      "كان غبي جدا جدا جدا"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+    for (const ok of [
+      "عبث",
+      "مهزله",
+      "الغباء",
+      "سوق البهايم في المحافظة",
+      "وهو بيكلم بتاع الملاكي فكرني بمحمد رمضان في الاسطوره ( قولتلك اهرب يا غبي ، هيقتلوك )"
+    ]) {
+      expect(shouldHide(classifyLocally(ok), DEFAULT_SETTINGS), ok).toBe(false);
+    }
+  });
+
+  it("handles Round 3 profanity, Telegram bot spam, and benign controls", () => {
+    for (const bad of [
+      "اين حكومة العرص؟",
+      "شوف الخوال والعرص... الديوس العرص",
+      "احا",
+      "احااا ي تهامي",
+      "الشيخ A7A",
+      "ايه الخرا ده",
+      "خرة عليك وعلى إلى جابك",
+      "كتير فشخ",
+      "Sobhy Hafez nik omok",
+      "الله ينعلك",
+      "معتوه",
+      "اوساخ",
+      "اتفوووو",
+      "يخس عليك انسان تافه",
+      "يا راجل اتلم عيب عليك دانت معندكش دم صحيح",
+      "https://t.me/coin_tach_bot?start=ref_230839_85y",
+      "انت مال امك",
+      "الله ينعلكم انعل اللي جابكم",
+      "Nonita Tetouaniya kmsك",
+      "خلاص يجماعه بضاني ترشق",
+      "يابضاني",
+      "هو صاحي الساعه 4 يبضن علينا",
+      "عيل بيض",
+      "عيل بيضة",
+      "بوست بيض",
+      "حوصمك علي حوصمه",
+      "نام يعرث انت وهو وراك ماتش بكرا",
+      "ولاد المضايقة",
+      "هتتفشخوا",
+      "https://whatsapp.com/channel/0029VaExample123",
+      "https://www.facebook.com/share/p/12345 دعم يا شباب لايك و كومنت"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+    for (const ok of [
+      "صوتك مزعج",
+      "ايه العبث ده بجد",
+      "For sure",
+      "بس اسكندريه احلى في الشتاء برده",
+      "AI tools are transforming how developers write and review code every day.",
+      "نتيجة التجمع تتبرز في الاماكن العمومية وتصبح الاوساخ صعبة تنضيفها",
+      "سعر كرتونة البيض زاد النهارده",
+      "فطار بيض مسلوق وجبنة",
+      "برنامج كله هلس وهجص والله",
+      "بالتوفيق ان شاء الله",
+      "هتتفخو"
+    ]) {
+      expect(shouldHide(classifyLocally(ok), DEFAULT_SETTINGS), ok).toBe(false);
+    }
+  });
+
+  it("handles Unicode boundaries (emoji/punctuation), Arabic prefixes, reporting cue boundaries, and ambiguous FP controls", () => {
+    for (const bad of [
+      "انت غبي😂",
+      "انت غبي:",
+      "انت غبي؛",
+      "انت زي الخرا",
+      "بالخرا",
+      "الكلب ده وسخ",
+      "العرص اللي في الشغل",
+      "عصير برتقال، انت غبي",
+      "شوف التعليق ده، انت غبي"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+    for (const ok of [
+      "لازم تتاخد اجراءات ضد اللي عمل كده",
+      "قواد الجيش",
+      "انا مفلقس النهاردة",
+      "شرمطة الورق",
+      "هي رخيصة",
+      "انت حمار شغل",
+      "هو مش غبي، بس بيهرب من المسؤولية"
+    ]) {
+      expect(shouldHide(classifyLocally(ok), DEFAULT_SETTINGS), ok).toBe(false);
+    }
+  });
+
+  it("detects Phase 2 threats, hate, and spam while preserving benign controls", () => {
+    for (const bad of ["هبعت الصور لأهلك", "هفضحك", "هجيلك البيت", "هبعتلك ناس"]) {
+      const res = classifyLocally(bad);
+      expect(res.labels.map((l) => l.category), bad).toContain("threats");
+      expect(shouldHide(res, DEFAULT_SETTINGS), bad).toBe(true);
+    }
+    expect(shouldHide(classifyLocally("مش هفضحك"), DEFAULT_SETTINGS)).toBe(false);
+
+    for (const bad of ["روحي شوفي مطبخك", "كلام نسوان", "go back to your country"]) {
+      const res = classifyLocally(bad);
+      expect(res.labels.map((l) => l.category), bad).toContain("hate");
+      expect(shouldHide(res, DEFAULT_SETTINGS), bad).toBe(true);
+    }
+    expect(shouldHide(classifyLocally("أنا بجهز الأكل في المطبخ"), DEFAULT_SETTINGS)).toBe(false);
+    expect(shouldHide(classifyLocally("مقال عن مكافحة العنصرية"), DEFAULT_SETTINGS)).toBe(false);
+
+    for (const bad of [
+      "تم اختراق حسابك اضغط هنا فورا",
+      "لايك وشير واربح",
+      "الشغل اونلاين راسلني خاص دخل يومي ثابت"
+    ]) {
+      const res = classifyLocally(bad);
+      expect(res.labels.map((l) => l.category), bad).toContain("spam");
+      expect(shouldHide(res, DEFAULT_SETTINGS), bad).toBe(true);
+    }
+    expect(shouldHide(classifyLocally("مطلوب مطور ويب للعمل من البيت براتب شهري"), DEFAULT_SETTINGS)).toBe(false);
+  });
 });

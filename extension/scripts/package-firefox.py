@@ -32,7 +32,7 @@ for root, _, files in os.walk(dist_fx):
         rel_p = os.path.relpath(abs_p, dist_fx).replace("\\", "/")
         bin_entries.append((abs_p, rel_p))
 
-write_zip_and_sha(os.path.join(release_dir, "tathabbut-firefox-0.1.0.zip"), bin_entries)
+write_zip_and_sha(os.path.join(release_dir, "tathabbut-firefox-0.2.0.zip"), bin_entries)
 
 # 2. Clean source package for AMO review
 EXCLUDE_DIRS = {"node_modules", "dist", "dist-firefox", ".git", "artifacts"}
@@ -44,4 +44,4 @@ for root, dirs, files in os.walk(ext_dir):
         rel_p = os.path.relpath(abs_p, ext_dir).replace("\\", "/")
         src_entries.append((abs_p, rel_p))
 
-write_zip_and_sha(os.path.join(release_dir, "tathabbut-firefox-source-0.1.0.zip"), src_entries)
+write_zip_and_sha(os.path.join(release_dir, "tathabbut-firefox-source-0.2.0.zip"), src_entries)

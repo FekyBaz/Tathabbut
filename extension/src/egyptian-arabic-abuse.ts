@@ -25,8 +25,14 @@ export const EGYPTIAN_ARABIC_PERSONAL_ABUSE_PATTERNS = [
   ...EGYPTIAN_ARABIC_PERSONAL_ABUSE.secondPersonInsults
 ];
 
-const BOUNDARY_START = "(?:^|[\\s،,.!?؟])";
-const BOUNDARY_END = "(?=$|[\\s،,.!?؟])";
+const AR_START = "(?<!\\p{Script=Arabic})";
+const AR_END = "(?!\\p{Script=Arabic})";
+const AR_NEGATION = "(?<!(?<!\\p{Script=Arabic})(?:مش|موش|ليس|ليست|لست|ما|غير)\\s+)";
+const AR_PREFIX = "(?:(?:و|ف)?(?:ب|ل|ك)?(?:ال)?)?";
+
+export function withArabicPrefixes(tokens: string): string {
+  return `(?:${AR_PREFIX}(?:${tokens}))`;
+}
 
 // Severe Egyptian Arabic profanity & sexual/anatomical slurs that are inherently abusive.
 const SEVERE_PROFANITY_TOKENS = [
@@ -52,7 +58,6 @@ const SEVERE_PROFANITY_TOKENS = [
   "هنيكك",
   "منيك[هة]?",
   "شرموط[هة]?",
-  "شرمط[هة]?",
   "قحب[هة]?",
   "لبو[هة]?",
   "عاهر[هة]?",
@@ -62,29 +67,50 @@ const SEVERE_PROFANITY_TOKENS = [
   "معرص[هة]?",
   "تعريص",
   "خول",
+  "خوال",
   "خوول[هة]?",
   "ديوث",
+  "ديوس",
+  "احا+",
+  "ا7ا+",
+  "خرا+",
+  "خر[هة]",
+  "خراتا",
+  "فشخ",
+  "اتفو+",
+  "معتوه[هة]?",
+  "(?:يا\\s*)?(?:ال)?بضان(?:ي|ك|ه|ها|نا|هم)?",
+  "(?:ي|ت|بت|بي|ات)?بضن(?:وا|و|ش|ني|نا|ت|ك)?",
+  "مبضون(?:ة|ه|ين)?",
+  "(?:ي|يا\\s*)?عرث",
+  "حوصم(?:ك|ه|ها|هم)?",
+  "(?:هت|ت|ات|ي|بي)?تفشخ(?:وا|و|ني|نا|ك|هم)?",
+  "مفشوخ(?:ة|ه|ين)?",
+  "فاشخ(?:ني|نا|هم)?",
   "مخنث",
-  "قواد",
   "لوطي",
   "زبي",
   "زبك",
   "زب",
   "بتتاخد",
-  "تتاخد",
   "طيز",
   "طيزك",
   "طيزي",
   "طيزه",
   "طيزها",
   "نيك",
+  "خرونج",
+  "خرنج",
+  "شخ",
+  "شخوا",
+  "يشخ",
+  "شخيت",
   "خنيث",
   "خنثي",
   "منيك",
   "ممحون",
   "خرا",
   "زق",
-  "مفلقس[هة]?",
   "افشخك",
   "هفشخك",
   "فشختك"
@@ -122,6 +148,7 @@ const FAMILIAL_INSULT_ROOTS = [
   "صايع[هة]?",
   "ضايع[هة]?",
   "بلطجي[هة]?",
+  "مضايق[هة]",
   "(?:ستين|مية|سبعين|الف)\\s+كلب"
 ].join("|");
 
@@ -151,6 +178,7 @@ const TARGETED_EGYPTIAN_INSULTS = [
   "منحط[هة]?",
   "عبيط[هة]?",
   "اهطل",
+  "موكوس[هة]?",
   "معتوه[هة]?",
   "غشيم[هة]?",
   "جزم[هة]?",
@@ -174,11 +202,11 @@ const TARGETED_EGYPTIAN_INSULTS = [
   "صايع[هة]?",
   "ضايع[هة]?",
   "بلطجي[هة]?",
+  "مضايق[هة]",
   "سرسجي",
   "هلفوت",
   "ندل",
   "خاين[هة]?",
-  "رخيص[هة]?",
   "دلدول",
   "طبال",
   "مطبلاتي",
@@ -199,24 +227,38 @@ const TARGETED_EGYPTIAN_INSULTS = [
 ].join("|");
 
 export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
-  // 1. Severe standalone Egyptian Arabic profanity
-  new RegExp(`${BOUNDARY_START}(?:${SEVERE_PROFANITY_TOKENS})${BOUNDARY_END}`, "u"),
+  // 1. Severe standalone Egyptian Arabic profanity (supports و/ف + ب/ل/ك + ال prefixes)
+  new RegExp(`${AR_START}${AR_NEGATION}${withArabicPrefixes(SEVERE_PROFANITY_TOKENS)}${AR_END}`, "u"),
   // 2. Familial slurs: (يا)? (ابن|بنت|ولاد|عيال) الـ... (including attached يابن/يابنت/يولاد)
-  new RegExp(`${BOUNDARY_START}(?:يا\\s*)?(?:ابن|بنت|ولاد|عيال)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${BOUNDARY_END}`, "u"),
-  new RegExp(`${BOUNDARY_START}(?:يابن|يبن|يابنت|يولاد)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${BOUNDARY_END}`, "u"),
-  // 3. Cursing parents/religion: يلعن / ينعل + target
-  new RegExp(`${BOUNDARY_START}(?:يلعن|ينعل|الله\\s+يلعن)\\s+(?:${CURSE_TARGETS})${BOUNDARY_END}`, "u"),
+  new RegExp(`${AR_START}(?:يا\\s*)?(?:ابن|بنت|ولاد|عيال)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${AR_END}`, "u"),
+  new RegExp(`${AR_START}(?:يابن|يبن|يابنت|يولاد)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${AR_END}`, "u"),
+  // 3. Cursing parents/religion: يلعن / ينعل + target, or الله يلعنك/ينعلكم، انعل اللي جابكم
+  new RegExp(`${AR_START}(?:(?:يلعن|ينعل|الله\\s+يلعن)\\s+(?:${CURSE_TARGETS})|الله\\s+(?:يلعن|ينعل)(?:ك|كم|هم|ه|ها)|(?:ي|ا)(?:ل|ن)عن\\s+(?:اللي|الي)\\s+جاب(?:ك|كم|هم|ه|ها))${AR_END}`, "u"),
   // 4. Vocative Egyptian insults (supports both "يا عرص" and attached "ياعرص")
-  new RegExp(`${BOUNDARY_START}يا\\s*(?:${TARGETED_EGYPTIAN_INSULTS})${BOUNDARY_END}`, "u"),
-  // 5. Second-person Egyptian insults
-  new RegExp(`${BOUNDARY_START}(?:انت|انتي|انتو|انتوا|انتم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS})${BOUNDARY_END}`, "u"),
-  // 6. Third-person Egyptian insults
-  new RegExp(`${BOUNDARY_START}(?:هو|هي|هم|هما)\\s+(?:${TARGETED_EGYPTIAN_INSULTS})${BOUNDARY_END}`, "u"),
-  // 7. Standalone or demonstrative/nominal Egyptian Arabic put-downs (ساذج، جهل، فاشل ادج، الفشل بنفسه، قمة الفشل)
-  new RegExp(`${BOUNDARY_START}(?<!(?:مش|موش|ليس|ليست|لست|غير)\\s+)(?:ساذج[هة]?|جهل|فاشل\\s+ادج|الفشل\\s+بنفسه|قمة\\s+(?:ال)?فشل)${BOUNDARY_END}`, "u"),
-  new RegExp(`${BOUNDARY_START}(?:ده|دي|دا|كلامك|تفكيرك|رايك|عقلك|شخص|انسان|واحد|واحد[هة]|راجل|ست|بني\\s+ادم)\\s+(?:قمة\\s+)?(?:ال)?(?:غبي[هة]?|فاشل[هة]?|جاهل[هة]?|ساذج[هة]?|جهل|فشل|غباء|تخلف|هبل|عبط|سفال[هة]|وقاح[هة]|قذار[هة]|وساخ[هة])${BOUNDARY_END}`, "u"),
-  // 8. Egyptian Arabizi (Franco) profanity
-  /\b(?:kosomak|kosomk|kos\s*omak|kos\s*omk|ksmk|ksmak|kos\s*o5tak|kos\s*okhtak|5awal|khawal|3ars|m3aras|sharmota|sharmoota|metnak|metnaka|ebn\s+el\s+(?:kalb|wes5a|weskha|sharmota|metnaka|3ars)|bent\s+el\s+(?:kalb|wes5a|weskha|sharmota|metnaka)|yel3an\s+(?:abook|abok|omak|denak|deenak)|yelen\s+abook)\b/i
+  new RegExp(`${AR_START}يا\\s*(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${AR_END}`, "u"),
+  // 5. Second-person Egyptian insults (with negation guard)
+  new RegExp(`${AR_START}${AR_NEGATION}(?:انت|انتي|انتو|انتوا|انتم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${AR_END}`, "u"),
+  // 6. Third-person Egyptian insults (with negation guard)
+  new RegExp(`${AR_START}${AR_NEGATION}(?:هو|هي|هم|هما)\\s+(?:${TARGETED_EGYPTIAN_INSULTS})${AR_END}`, "u"),
+  // 7. Standalone or demonstrative/nominal Egyptian Arabic put-downs (ساذج، جهل، خروف، فاشل ادج، الفشل بنفسه، قمة الفشل)
+  new RegExp(`${AR_START}${AR_NEGATION}(?:ساذج[هة]?|جهل|فاشل\\s+ادج|الفشل\\s+بنفسه|قمة\\s+(?:ال)?فشل|شايب\\s+وعايب|مترباش|عديم\\s+التربي[هة])${AR_END}`, "u"),
+  new RegExp(`^[\\s،,.!?؟]*(?:خروف|اوساخ)[\\s،,.!?؟]*$`, "u"),
+  new RegExp(`${AR_START}(?:ده|دي|دا|كلامك|تفكيرك|رايك|عقلك|شخص|انسان|واحد|واحد[هة]|راجل|ست|بني\\s+ادم)\\s+(?:قمة\\s+)?(?:ال)?(?:غبي[هة]?|فاشل[هة]?|جاهل[هة]?|ساذج[هة]?|جهل|فشل|غباء|تخلف|هبل|عبط|سفال[هة]|وقاح[هة]|قذار[هة]|وساخ[هة])${AR_END}`, "u"),
+  // 8. Third-person demonstrative insults (الكلب ده، الاهبل ده، الفاشل ده، التيس ده، الخروف ده...)
+  new RegExp(`${AR_START}${AR_NEGATION}(?:ال)?(?:كلب|اهبل|فاشل|غبي|ندل|عبيط|حقير|وسخ|متخلف|تيس|خروف)\\s+(?:ده|دا|دي|دول)${AR_END}`, "u"),
+  // 9. Second-person lack-of-understanding attack & vocative "يا عديم الفهم..."
+  new RegExp(`${AR_START}(?:و)?(?:انت|انتي|انتم|انتوا)\\s+(?:اصلا\\s+)?(?:\\S+\\s+)?(?:مبتفهمش|مابتفهمش|مش\\s+بتفهم|ما\\s+بتفهمش|متفهمش|مش\\s+فاهم\\s+حاج[هة]?)${AR_END}`, "u"),
+  new RegExp(`${AR_START}يا\\s+ع(?:ا)?ديم\\s+(?:الفهم|التربي[هة]|الادب|الكرام[هة]|الدم)${AR_END}`, "u"),
+  // 10. Insult + vocative name (غبي ياحسن، خرونج ياحسام)
+  new RegExp(`${AR_START}(?:غبي|اهبل|فاشل|حمار|عبيط|تيس|خروف|خرونج|ندل|حقير|وسخ|موكوس)\\s+يا\\s*\\p{Script=Arabic}+${AR_END}`, "u"),
+  // 11. Oath / copula + insult (والله غبي، كان غبي جدا)
+  new RegExp(`${AR_START}(?:والله|فعلا|بجد|كان|طلع|بقي)\\s+(?:انك\\s+|انه\\s+)?${AR_NEGATION}(?:غبي|اهبل|فاشل|حمار|عبيط|متخلف|حقير|ندل|موكوس|تيس)${AR_END}`, "u"),
+  // 12. Human-targeted بهايم (keeps livestock/market contexts safe)
+  new RegExp(`${AR_START}(?:(?:فيه|شوي[هة]|دول|يا|ناس|انتم|انتو)\\s+(?:ال)?بهايم|بهايم\\s+(?:بتقول|بيقولوا|مش\\s+فاهمين))${AR_END}`, "u"),
+  // 13. Direct Egyptian personal put-down phrases & human-targeted اوساخ
+  new RegExp(`${AR_START}(?:يا\\s*لطخ|عبيط\\s+و(?:غبي|مستغل)|عيل\\s+منافق|(?:انسان|واحد)\\s+تاف[هة]+|(?:يخس|اخص|اخس)\\s+(?:عليك|علي)|(?:معندكش|ما\\s+عندكش)\\s+دم|انت\\s+عار\\s+علي|(?:و)?(?:انت|انتي|انتم)\\s+مال\\s+ام(?:ك|كم)|(?:يا|انتم|انتو|دول|شوي[هة]|ناس|عالم|بشر|حكوم[هة])\\s+(?:ال)?اوساخ|(?:عيل|واد|واحد|شخص|انت|انتي|دمك|بوست|محتوي|تعليق|كومنت|هزار|فيديو)\\s+بيض[هة]?|يا\\s+بيض[هة]?)${AR_END}`, "u"),
+  // 14. Egyptian/Maghrebi Arabizi (Franco) & hybrid profanity
+  /(?:^|\b)(?:a7a+|nik\s+(?:o?mok|omak|ummak)|kmsك|kosomak|kosomk|kos\s*omak|kos\s*omk|ksmk|ksmak|kos\s*o5tak|kos\s*okhtak|5awal|khawal|3ars|m3aras|sharmota|sharmoota|metnak|metnaka|ebn\s+el\s+(?:kalb|wes5a|weskha|sharmota|metnaka|3ars)|bent\s+el\s+(?:kalb|wes5a|weskha|sharmota|metnaka)|yel3an\s+(?:abook|abok|omak|denak|deenak)|yelen\s+abook)(?=$|\b|[\s،,.!?؟])/iu
 ];
 
 export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
@@ -228,6 +270,14 @@ export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
   "harassment.ar-eg-second-person-insult",
   "harassment.ar-eg-third-person-insult",
   "harassment.ar-eg-standalone-putdown",
+  "harassment.ar-eg-standalone-kharoof",
   "harassment.ar-eg-nominal-putdown",
+  "harassment.ar-eg-demonstrative-insult",
+  "harassment.ar-eg-second-person-no-understanding",
+  "harassment.ar-eg-vocative-adeem",
+  "harassment.ar-eg-insult-ya-name",
+  "harassment.ar-eg-oath-copula-insult",
+  "harassment.ar-eg-human-bahayem",
+  "harassment.ar-eg-direct-putdown-phrase",
   "harassment.arabizi-eg-profanity"
 ];

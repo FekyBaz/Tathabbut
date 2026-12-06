@@ -1,5 +1,6 @@
 """Create a stable, deterministic ZIP from the verified dist directory."""
 from hashlib import sha256
+import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -7,7 +8,8 @@ EXT = Path(__file__).resolve().parents[1]
 ROOT = EXT.parent
 DIST = EXT / "dist"
 OUT = ROOT / "release"
-NAME = "tathabbut-local-rc1-0.1.0.zip"
+VERSION = json.loads((EXT / "manifest.json").read_text(encoding="utf-8")).get("version", "0.1.0")
+NAME = f"tathabbut-local-rc1-{VERSION}.zip"
 
 files = sorted(path for path in DIST.rglob("*") if path.is_file())
 if not files:
@@ -32,7 +34,7 @@ inventory = [
     "",
     *[f"{path.relative_to(DIST).as_posix()}  {path.stat().st_size} bytes" for path in files],
     "",
-    "Build label: rc1; manifest version remains 0.1.0.",
+    f"Build label: rc1; manifest version remains {VERSION}.",
 ]
 (OUT / "INVENTORY.txt").write_text("\n".join(inventory) + "\n", encoding="utf-8")
 print(f"package-release: {archive}")

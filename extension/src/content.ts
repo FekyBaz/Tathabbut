@@ -373,6 +373,12 @@ export function readText(element: Element, isolateNestedText = false): string {
       .forEach((nestedText) => nestedText.remove());
   }
   removeUiLabels(clone);
+  if (element.matches(COMMENT_SELECTOR) && clone.querySelector('[dir="auto"]')) {
+    const firstAuthorLink = clone.querySelector('a[role="link"]');
+    if (firstAuthorLink && !firstAuthorLink.closest('[dir="auto"]')) {
+      firstAuthorLink.remove();
+    }
+  }
   separateBlockText(clone);
   return normalizeText(clone.textContent ?? "").slice(0, MAX_TEXT_LENGTH);
 }
