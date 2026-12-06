@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LANGUAGE, LANGUAGES, STRINGS, pickLanguage, t, type LocaleStrings } from "./i18n";
+import manifest from "../manifest.json";
+import enMessages from "../_locales/en/messages.json";
+import arMessages from "../_locales/ar/messages.json";
 
 function keysOf(strings: LocaleStrings): string[] {
   return Object.keys(strings).sort();
@@ -49,5 +52,22 @@ describe("pickLanguage", () => {
 
   it("honors an explicit English choice", () => {
     expect(pickLanguage("en")).toBe("en");
+  });
+
+  it("keeps _locales/en and _locales/ar in sync and covers all __MSG_*__ manifest keys", () => {
+    const enKeys = Object.keys(enMessages).sort();
+    const arKeys = Object.keys(arMessages).sort();
+    expect(enKeys).toEqual(arKeys);
+    for (const key of enKeys) {
+      expect((enMessages as Record<string, { message: string }>)[key].message.trim().length).toBeGreaterThan(0);
+      expect((arMessages as Record<string, { message: string }>)[key].message.trim().length).toBeGreaterThan(0);
+    }
+    const manifestText = JSON.stringify(manifest);
+    const msgRefs = [...manifestText.matchAll(/__MSG_([a-z0-9_]+)__/gi)].map((m) => m[1]);
+    expect(msgRefs.length).toBeGreaterThan(0);
+    for (const key of msgRefs) {
+      expect(enKeys).toContain(key);
+      expect(arKeys).toContain(key);
+    }
   });
 });

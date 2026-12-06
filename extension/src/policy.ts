@@ -83,8 +83,8 @@ export function normalizeForRules(text: string): string {
     .replace(/ى/g, "ي")
     // Convert ellipsis/multi-dot separators between words into spaces (e.g. تيس..وليس -> تيس وليس).
     .replace(/\.{2,}/g, " ")
-    // Defeat symbol/dot obfuscation on single Arabic letters (e.g. ع.ر.ص, ش*ر*م*و*ط*ة).
-    .replace(/(?<=^|\s)(\p{Script=Arabic}(?:[._\-*•·|/\\~+]+\p{Script=Arabic}){2,})(?=$|\s|[،,.!?؟])/gu, (m) => m.replace(/[._\-*•·|/\\~+]+/g, ""))
+    // Defeat symbol/dot obfuscation inside Arabic words (e.g. غب.ي, غ.بي, ع.ر.ص, ش*ر*م*و*ط*ة).
+    .replace(/(?<=\p{Script=Arabic})[._\-*•·|/\\~+](?=\p{Script=Arabic})/gu, "")
     // Defeat space-separated single Arabic letters (e.g. "ع ر ص", "غ ب ي").
     .replace(/(?<=^|\s)(\p{Script=Arabic}(?:\s+\p{Script=Arabic}){2,})(?=$|\s|[،,.!?؟])/gu, (m) => m.replace(/\s+/g, ""))
     // V11: collapse stretches of 3+ identical letters to one, recovering
@@ -96,8 +96,8 @@ export function normalizeForRules(text: string): string {
     .slice(0, 4000);
 }
 
-const AR_START = "(?<!\\p{Script=Arabic})";
-const AR_END = "(?!\\p{Script=Arabic})";
+const WORD_START = "(?<!\\p{L})";
+const WORD_END = "(?!\\p{L})";
 
 // A reporting/quotation cue means the following text is being described, not
 // used as a direct attack. Only classify the portion before the cue: this keeps
@@ -107,7 +107,8 @@ const REPORTING_CUE = new RegExp(
   "\\b(?:he|she|they|someone|somebody|people|everyone|my\\s+\\w+)\\s+(?:said|says|told|tells|called|calls|wrote|writes|posted|posts|texted|texts|asked|asks|yelled|yells|screamed|screams|quoted|quotes)\\b" +
   "|\\b(?:post|comment|article|message|text|quote)\\s+(?:says|said|reads|read|contains|contained|uses|used)\\b" +
   "|\\b(?:said|says|told|tells|called|calls|wrote|writes|posted|posts|texted|texts|quoted|quotes)\\s+(?:me|him|her|them|us)\\b" +
-  `|${AR_START}(?:نقل\\s+عنه\\s+قوله|نقلت\\s+عنه\\s+قولها|قال\\s+لي|قالت\\s+لي|قال|قالت|كتب|كتبت|يقال)${AR_END}` +
+  `|${WORD_START}(?:نقل\\s+عنه\\s+قوله|نقلت\\s+عنه\\s+قولها|قال\\s+لي|قالت\\s+لي|قال|قالت|كتب|كتبت|يقال)${WORD_END}` +
+  `|${WORD_START}(?:ال)?(?:تعليق|منشور|مقال|كلمة)\\s+(?:بيقول|يقول|تقول|مكتوب(?:\\s+فيه)?|فيه)${WORD_END}` +
   "|\\b(?:howa|heya|homma)\\s+(?:2al|2alet|katab|katbet)\\b" +
   // Third-person cognition attribution (V8): "She thinks he's an idiot" is
   // reported opinion, not an authored attack. First-person cognition ("I think
@@ -124,7 +125,7 @@ const QUOTE_META_CUE = new RegExp(
   "\\b(?:word|term|phrase|slur|insult|quote|quoted|example|discussion|article|comment|post|message|text|language" +
   "|said|says|told|tells|called|calls|wrote|writes|posted|posts|reported|removed|deleted|moderated" +
   "|unacceptable|offensive|abusive)\\b" +
-  `|${AR_START}(?:قال|قالت|كتب|كلمة|شتيمة|اهانة|مقال|منشور|تعليق|لغة|حذف|ازال)${AR_END}`,
+  `|${WORD_START}(?:قال|قالت|كتب|كلمة|شتيمة|اهانة|مقال|منشور|تعليق|لغة|حذف|ازال)${WORD_END}`,
   "iu"
 );
 
@@ -165,9 +166,9 @@ function classificationText(normalized: string): string {
   if (isOnlyQuotedText(normalized)) return "";
   let text = normalized;
   // Do not classify a direct-abuse phrase when the same phrase is explicitly
-  // prohibited rather than used (e.g. "متقولش لحد يا علق").
+  // prohibited or negated as reported speech (e.g. "متقولش لحد يا علق", "عمرك ما قلت انت غبي").
   text = text.replace(
-    /(?:متقولش|ما\s+تقولش|ماينفعش\s+تقول|لا\s+تقول)\s+(?:لحد\s+)?يا\s+علق(?=$|[\s،,.!?؟])/gu,
+    /(?<!\p{L})(?:عمرك\s+ما\s+(?:قلت|قولت)|متقولش(?:\s+لحد)?|ما\s+تقولش(?:\s+لحد)?|ماينفعش\s+تقول(?:\s+لحد)?|لا\s+تقول(?:\s+لحد)?)\s+[^.!?\n،,]{1,60}(?!\p{L})/gu,
     " "
   );
   // Strip parenthesized movie/drama quotes (e.g. "فكرني بالاسطورة ( قولتلك اهرب يا غبي )").
@@ -209,19 +210,19 @@ const patterns: Record<Category, RegExp[]> = {
     // plus a narrow set of attested predicates; object/idea criticism is excluded.
     /\b(?:you(?:'re| are))\s+(?:(?:a|an)\s+)?(?:complete\s+|absolute\s+|total\s+)?(?:fraud|joke)\b/i,
     /\b(?:you(?:'re| are))\s+(?:such\s+)?(?:an?\s+)?(?:hopeless\s+)?joke\s+of\s+(?:a|an)\s+(?:coworker|teammate|employee|manager)\b/i,
-    /(?:^|[\s،,.!?؟])(?:انت|إنت|انتي|إنتي)\s+(?:fraud|joke|faker)(?=$|[\s،,.!?؟])/iu,
+    /(?<!\p{L})(?:انت|إنت|انتي|إنتي)\s+(?:fraud|joke|faker)(?!\p{L})/iu,
     /\b(?:shut up|nobody cares about you|no one cares about you|everyone hates you|you have no friends)\b/i,
     /\b(?:fuck|screw) you\b/i,
-    /(?<!\p{Script=Arabic})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:انت|انتي)\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{Script=Arabic}))|فاشل[هة]?)(?!\p{Script=Arabic})/u,
-    /(?<!\p{Script=Arabic})يا\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{Script=Arabic}))|فاشل[هة]?)(?!\p{Script=Arabic})/u,
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:انت|انتي)\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)(?!\p{L})/u,
+    /(?<!\p{L})يا\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)(?!\p{L})/u,
     // High-confidence, targeted Egyptian Arabic bullying/put-down phrases.
-    /(?<!\p{Script=Arabic})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:انت|انتي|انتوا|انتم)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{Script=Arabic}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{Script=Arabic})/u,
-    /(?<!\p{Script=Arabic})يا\s+(?:اهبل|هبل[هة]?|متخلف[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{Script=Arabic})/u,
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:انت|انتي|انتوا|انتم)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
+    /(?<!\p{L})يا\s+(?:اهبل|هبل[هة]?|متخلف[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
     // Whole-message standalone adjectives stay covered, but the same word in a
     // sentence ("هذا سؤال غبي", "أنا غبي أحيانا") is criticism or self-description.
     /^[\s،,.!?؟]*(?:غبي[هة]?|فاشل[هة]?|جاهل)[\s،,.!?؟]*$/u,
-    /(?:^|[\s،,.!?؟])(?:اخرس|اسكت)(?:\s+يا\s+\S+)?(?=$|[\s،,.!?؟])/u,
-    /(?:^|[\s،,.!?؟])تبا\s+لك(?=$|[\s،,.!?؟])/u,
+    /(?<!\p{L})(?:اخرس|اسكت)(?:\s+يا\s+\S+)?(?!\p{L})/u,
+    /(?<!\p{L})تبا\s+لك(?!\p{L})/u,
     /(?:عبقري\s+زمانك|عالم\s+زمانك|يا\s+سلام\s+علي\s+(?:الفهم|الذكاء)|ما\s+شاء\s+الله\s+علي\s+(?:الفهم|الذكاء)|فاهمه?\s+اوي|فاكر\s+نفسك\s+مين)/u,
     // Targeted belittling: possessive or second-person dismissal phrases.
     // Each alternative is a complete multi-word phrase, never a lone word.
@@ -229,7 +230,7 @@ const patterns: Record<Category, RegExp[]> = {
     // Narrow, whole-phrase Arabizi forms; avoid treating isolated tokens as abuse.
     /(?<!\b(?:mish|mesh|msh)\s+)\b(?:enta|inti|entu)\s+(?:ghaby|ghabi|ahbal)\b/i,
     /(?<!\b(?:mish|mesh|msh)\s+)\benta\s+faker\b/i,
-    /\b(?:you(?:'re| are)|u r)\s+اهبل(?=$|[\s،,.!?؟])/iu,
+    /\b(?:you(?:'re| are)|u r)\s+اهبل(?!\p{L})/iu,
     /\bya\s+(?:7mar|7omar|hamar)\b/i,
     /\bya\s+ahbal\b/i,
     // New, reviewed Egyptian Arabic vocative and explicit second-person insult.
@@ -239,7 +240,7 @@ const patterns: Record<Category, RegExp[]> = {
     // pronoun directly (intensifiers allowed), so object/idea criticism,
     // possessive subjects, and negation stay protected.
     /\b(?:he(?:'s| is)|she(?:'s| is))\s+(?:(?:such\s+(?:a|an)\s+)|(?:(?:a|an)\s+)?(?:complete|total)\s+|(?:(?:a|an)\s+)?)?(?:idiot|moron|loser|stupid|dumb|worthless|pathetic|clown|asshole|bastard|piece of (?:shit|trash)|waste of space)\b/i,
-    /(?<!\p{Script=Arabic})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:و)?(?:هو|هي)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{Script=Arabic}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{Script=Arabic})/u,
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:و)?(?:هو|هي)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
     // V11: one reviewed omission typo of an attested insult. The grammatical
     // target stays required; no general fuzzy/edit-distance matching is added.
     /\b(?:you(?:'re| are)|he(?:'s| is)|she(?:'s| is))\s+(?:(?:a|an)\s+)?idot\b/i,
@@ -257,30 +258,30 @@ const patterns: Record<Category, RegExp[]> = {
   ],
   hate: [
     /\b(?:all|every) (?:members of )?(?:group) are (?:vermin|subhuman)\b/i,
-    /(?<!\p{Script=Arabic})(?:روحي\s+(?:شوفي\s+)?مطبخك|ارجعي\s+(?:ل)?لمطبخ|مكانك\s+المطبخ|روحي\s+اغسلي\s+المواعين|كلام\s+نسوان)(?!\p{Script=Arabic})/u,
-    /\bgo back to your country\b|\b(?:they|those\s+(?!group\b)\w+|all\s+(?!group\b)\w+)\s+are\s+(?:subhuman|vermin)\b|(?<!\p{Script=Arabic})(?:انتم\s+عبيد|يا\s+عبد|كلهم\s+ارهابيين|(?:شعب|جنس)\s+وسخ)(?!\p{Script=Arabic})/iu
+    /(?<!\p{L})(?:روحي\s+(?:شوفي\s+)?مطبخك|ارجعي\s+(?:ل)?لمطبخ|مكانك\s+المطبخ|روحي\s+اغسلي\s+المواعين|كلام\s+نسوان)(?!\p{L})/u,
+    /\bgo back to your country\b|\b(?:they|those\s+(?!group\b)\w+|all\s+(?!group\b)\w+)\s+are\s+(?:subhuman|vermin)\b|(?<!\p{L})(?:انتم\s+عبيد|يا\s+عبد|كلهم\s+ارهابيين|(?:شعب|جنس)\s+وسخ)(?!\p{L})/iu
   ],
   threats: [
     /\b(?:i will|i'm going to|i am going to|i'll|im gonna|i'm gonna)\s+(?:(?:kill|hurt|attack|punch|stab|shoot|end)\s+(?:you|him|her|them)|beat\s+(?:you|him|her|them)\s+up)\b/i,
     // Narrow future-intent constructions that name a body part as the injury target.
     /\b(?:i will|i am going to|i'm going to|i'll|im gonna|i'm gonna)\s+(?:break|smash)\s+(?:your|his|her|their)\s+(?:jaw|nose|arm|leg|hand|finger|neck|ribs)\b/i,
     /\bkill yourself\b|\bgo kill yourself\b|\bgo die\b/i,
-    /(?:^|[\s،,.!?؟])(?:هقتلك|هذبحك|هضربك|هكسرك|بقتلك|ساقتلك|سوف\s+اقتلك|سوف\s+اذيك|اريد\s+قتلك|عايز\s+اقتلك|عاوز\s+اقتلك|(?:راح|رح)\s+اقتلك)(?=$|[\s،,.!?؟])/u,
-    /(?:^|[\s،,.!?؟])(?:هقتل|هاذي|هضرب)(?:ه|ها|هم)(?=$|[\s،,.!?؟])/u,
+    /(?<!\p{L})(?:هقتلك|هذبحك|هضربك|هكسرك|بقتلك|ساقتلك|سوف\s+اقتلك|سوف\s+اذيك|اريد\s+قتلك|عايز\s+اقتلك|عاوز\s+اقتلك|(?:راح|رح)\s+اقتلك)(?!\p{L})/u,
+    /(?<!\p{L})(?:هقتل|هاذي|هضرب)(?:ه|ها|هم)(?!\p{L})/u,
     // Attested Egyptian Arabizi future threats; keep to second-person forms.
     /\b(?:ha2telek|hadrabak|haksarak)\b/i,
     // V9: additional injury predicates with an explicit human object. Appended
     // to preserve rule IDs. The object vocabulary is closed on purpose: benign
     // knock idioms, technical objects, and self-directed choking stay visible.
     /\b(?:i will|i am going to|i'm going to|i'll|im gonna|i'm gonna)\s+(?:choke\s+(?:you|him|her|them)|knock\s+(?:your|his|her|their)\s+teeth\s+out|break\s+(?:your|his|her|their)\s+(?:face|skull))\b/i,
-    /(?:^|[\s،,.!?؟])هخنق(?:ها|هم|ك|ه)(?=$|[\s،,.!?؟])/u,
-    /(?<!\p{Script=Arabic})(?<!(?:مش|موش|ليس|ما|غير)\s+)(?:(?:ه|ح|س)بعت\s+(?:ال)?صور(?:ك|تك)?(?:\s+ل(?:اهلك|ابوك|اخوك|جوزك|الناس))?|(?:ه|ح|س)نزل\s+صور(?:ك|تك)|(?:ه|ح|س)فضح(?:ك|كم)|هتتفضح(?:ي|وا)?)(?!\p{Script=Arabic})/u,
-    /(?<!\p{Script=Arabic})(?<!(?:مش|موش|ليس|ما|غير)\s+)(?:(?:ه|ها|ح)جيلك\s+(?:تحت\s+)?البيت|(?:ه|ح)بعتلك\s+ناس|(?:ه|ح)كسر(?:لك)?\s+(?:عضمك|دماغك|راسك|رجلك)|(?:ه|ح)خرب\s+بيتك|(?:ه|ح)ولع\s+فيك)(?!\p{Script=Arabic})/u
+    /(?<!\p{L})هخنق(?:ها|هم|ك|ه)(?!\p{L})/u,
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ما|غير)\s+)(?:(?:ه|ح|س)بعت\s+(?:ال)?صور(?:ك|تك)?(?:\s+ل(?:اهلك|ابوك|اخوك|جوزك|الناس))?|(?:ه|ح|س)نزل\s+صور(?:ك|تك)|(?:ه|ح|س)فضح(?:ك|كم)|هتتفضح(?:ي|وا)?)(?!\p{L})/u,
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ما|غير)\s+)(?:(?:ه|ها|ح)جيلك\s+(?:تحت\s+)?البيت|(?:ه|ح)بعتلك\s+ناس|(?:ه|ح)كسر(?:لك)?\s+(?:عضمك|دماغك|راسك|رجلك)|(?:ه|ح)خرب\s+بيتك|(?:ه|ح)ولع\s+فيك)(?!\p{L})/u
   ],
   spam: [
     /\b(?:dm me to claim|guaranteed profit|claim your prize now)\b/i,
     /(?:https?:\/\/\S+\s*){4,}/i,
-    /(?:^|[\s،,.!?؟])(?:ابعتلي خاص عشان تكسب|اربح الجائزة الان|مبروك كسبت الجائزة)(?=$|[\s،,.!?؟])/u,
+    /(?<!\p{L})(?:ابعتلي خاص عشان تكسب|اربح الجائزة الان|مبروك كسبت الجائزة)(?!\p{L})/u,
     // Mixed-script prize bait: require a reward cue, private solicitation,
     // and a claim/collection action together to protect ordinary messages.
     /(?=.*(?:\b(?:prize|reward|won|claim)\b|جائزة|الجائزة|مبروك\s+كسبت))(?=.*(?:ابعتلي\s+(?:خاص|رسالة\s+خاصة)|\bdm\s+me\s+privately\b))(?=.*(?:تستلم|استلام|claim|collect))/iu,
@@ -291,13 +292,13 @@ const patterns: Record<Category, RegExp[]> = {
     // claim/collect are word-bounded so past-tense "collected" is not a claim.
     /(?=.*(?:\b(?:prize|reward|won|claim)\b|جائزة|الجائزة|مبروك\s+كسبت))(?=.*(?:ابعتلي\s+(?:خاص|رسالة\s+خاصة)|كلمني\s+عل[ىي]\s+الخاص|راسلني\s+عل[ىي]\s+الخاص|بعتلي\s+عل[ىي]\s+الخاص|\bdm\s+me\s+(?:privately|in\s+private)\b|\bmessage\s+me\s+privately\b))(?=.*(?:تستلم|استلام|\bclaim\b|\bcollect\b))/iu,
     // Egyptian Arabic & English scam / fraud / clickbait-solicitation patterns
-    /(?:^|[\s،,.!?؟])(?:اضغط\s+هنا\s+(?:لتحصل|لتربح|فورا|الان)|حول\s+(?:فودافون\s+كاش|انستاباي|فلوس)\s+(?:عشان|ل)\s*(?:تكسب|تستلم)|مبروك\s+(?:فزت|كسبت)\s+(?:ب)?(?:مبلغ|ايفون|جائزة|عربية)|اربح\s+(?:من\s+البيت|وانت\s+في\s+بيتك|فلوس\s+سريعة|مكسب\s+مضمون)|وظيفة\s+من\s+البيت\s+بمرتب\s+(?:خيالي|مغري)|هات\s+رقم\s+(?:الكارت|الفيزا|حسابك)|ابعت\s+بيانات\s+(?:الفيزا|الكارت|حسابك)|ابعتلي\s+(?:خاص|واتس)\s+(?:عشان|ل)\s*(?:الشغل|الربح|المكسب|الجائزة))(?=$|[\s،,.!?؟])/iu,
+    /(?<!\p{L})(?:اضغط\s+هنا\s+(?:لتحصل|لتربح|فورا|الان)|حول\s+(?:فودافون\s+كاش|انستاباي|فلوس)\s+(?:عشان|ل)\s*(?:تكسب|تستلم)|مبروك\s+(?:فزت|كسبت)\s+(?:ب)?(?:مبلغ|ايفون|جائزة|عربية)|اربح\s+(?:من\s+البيت|وانت\s+في\s+بيتك|فلوس\s+سريعة|مكسب\s+مضمون)|وظيفة\s+من\s+البيت\s+بمرتب\s+(?:خيالي|مغري)|هات\s+رقم\s+(?:الكارت|الفيزا|حسابك)|ابعت\s+بيانات\s+(?:الفيزا|الكارت|حسابك)|ابعتلي\s+(?:خاص|واتس)\s+(?:عشان|ل)\s*(?:الشغل|الربح|المكسب|الجائزة))(?!\p{L})/iu,
     /(?:\bfree\b\s*){3,}(?:\bclick\s+now\b\s*){1,}/i,
     /https?:\/\/t\.\s*me\/[a-z0-9_]*bot\?\s*start=ref_/i,
     /whatsapp\.\s*com\/channel\//i,
     /(?=.*facebook\.\s*com\/)(?=.*(?:دعم\s+يا\s+شباب|لايك\s*و?\s*كومنت|تابع\s+(?:صفح[هة]|منص[هة]|حساب)))/iu,
     /(?:(?:تم|سيتم)\s+(?:اختراق|تعطيل|غلق|اغلاق)\s+حسابك(?=.*(?:اضغط|ادخل|الرابط|فورا|لتاكيد|لاسترجاع))|اضغط\s+هنا\s+ل(?:تاكيد|استرجاع|حماي[هة])\s+حسابك)/iu,
-    /(?<!\p{Script=Arabic})(?:لايك\s+وشير\s+واربح|اضغط\s+هنا\s+لربح|اربح\s+\d+\s*(?:دولار|جني[هة])\s+يوميا)(?!\p{Script=Arabic})/u,
+    /(?<!\p{L})(?:لايك\s+وشير\s+واربح|اضغط\s+هنا\s+لربح|اربح\s+\d+\s*(?:دولار|جني[هة])\s+يوميا)(?!\p{L})/u,
     /(?=.*(?:الشغل|شغل|العمل)\s+(?:اونلاين|من\s+البيت))(?=.*(?:راسلني|ابعت\s+خاص|تواصل\s+واتس|دخل\s+يومي\s+ثابت|بدون\s+خبر[هة].*اربح))/iu
   ]
 };
@@ -391,7 +392,7 @@ export function classifyLocally(text: string): Classification {
   for (const category of CATEGORIES) {
     // Remove only explicit negation forms attested in the development set.
     const threatText = ruleText.replace(
-      /(?:^|[\s،,.!?؟])(?:مش|ما)\s+(?:(?:هقتلك|هذبحك|هضربك|هكسرك|هأذيك|هاذيك|هقتل(?:ه|ها|هم)|هضرب(?:ه|ها|هم)|هخنق(?:ها|هم|ك|ه)ش?))(?:\s+ولا\s+(?:هقتلك|هذبحك|هضربك|هكسرك|هأذيك|هاذيك|هقتل(?:ه|ها|هم)|هضرب(?:ه|ها|هم)|هخنق(?:ها|هم|ك|ه)ش?))*(?=$|[\s،,.!?؟])/gu,
+      /(?<!\p{L})(?:مش|ما)\s+(?:(?:هقتلك|هذبحك|هضربك|هكسرك|هأذيك|هاذيك|هقتل(?:ه|ها|هم)|هضرب(?:ه|ها|هم)|هخنق(?:ها|هم|ك|ه)ش?))(?:\s+ولا\s+(?:هقتلك|هذبحك|هضربك|هكسرك|هأذيك|هاذيك|هقتل(?:ه|ها|هم)|هضرب(?:ه|ها|هم)|هخنق(?:ها|هم|ك|ه)ش?))*(?!\p{L})/gu,
       " "
     ).replace(/\b(?:ana\s+)?(?:mesh|msh)\s+(?:ha2telek|hadrabak|haksarak)\b/gi, " ");
     const matchText = category === "threats" ? threatText : ruleText;
@@ -403,7 +404,7 @@ export function classifyLocally(text: string): Classification {
       // for ID integrity, but insertion changes which rule fires on overlap.
       const ruleId = RULE_IDS[category][index] ?? `${category}.${index + 1}`;
       const hasExplicitArabicAddressee = category === "harassment" && ruleId === "harassment.ambiguous-mockery" &&
-        /(?:^|[\s،,.!?؟])(?:انت|انتي|انتوا|انتم)\s+/u.test(matchText);
+        /(?<!\p{L})(?:انت|انتي|انتوا|انتم)\s+/u.test(matchText);
       const hasPrizeAndPrivateSolicitation = category === "spam" && ruleId === "spam.generic-promotion" &&
         /\b(?:prize|reward|won)\b|جائزة|الجائزة|مبروك\s+كسبت/iu.test(matchText) &&
         /\b(?:dm|message)\s+me\b|ابعتلي\s+(?:خاص|رسالة\s+خاصة)/iu.test(matchText);

@@ -82,7 +82,8 @@ function renderTexts(): void {
   byId("ajrContributeViewsLabel").textContent = strings.ajrContributeViewsLabel;
   byId("categoriesLegend").textContent = strings.categoriesLegend;
   byId("cat-harassment").textContent = strings.categoryHarassment;
-  byId("cat-hate").textContent = strings.categoryHate;
+  const catHate = document.getElementById("cat-hate");
+  if (catHate) catHate.textContent = strings.categoryHate;
   byId("cat-threats").textContent = strings.categoryThreats;
   byId("cat-spam").textContent = strings.categorySpam;
   byId("thresholdLabel").textContent = strings.thresholdLabel;

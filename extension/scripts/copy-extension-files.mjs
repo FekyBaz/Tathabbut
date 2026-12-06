@@ -21,7 +21,9 @@ const files = [
   [resolve(extensionRoot, "icons/icon-16.png"), resolve(dist, "icons/icon-16.png")],
   [resolve(extensionRoot, "icons/icon-32.png"), resolve(dist, "icons/icon-32.png")],
   [resolve(extensionRoot, "icons/icon-48.png"), resolve(dist, "icons/icon-48.png")],
-  [resolve(extensionRoot, "icons/icon-128.png"), resolve(dist, "icons/icon-128.png")]
+  [resolve(extensionRoot, "icons/icon-128.png"), resolve(dist, "icons/icon-128.png")],
+  [resolve(extensionRoot, "_locales/en/messages.json"), resolve(dist, "_locales/en/messages.json")],
+  [resolve(extensionRoot, "_locales/ar/messages.json"), resolve(dist, "_locales/ar/messages.json")]
 ];
 for (const [source, target] of files) {
   await mkdir(dirname(target), { recursive: true });

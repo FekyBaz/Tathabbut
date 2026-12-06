@@ -1,0 +1,18 @@
+{
+  "extension_name": {
+    "message": "Tathabbut",
+    "description": "Extension name shown in browser and store."
+  },
+  "extension_short_name": {
+    "message": "Tathabbut",
+    "description": "Short extension name."
+  },
+  "extension_description": {
+    "message": "A reversible, user-controlled text filter for Facebook feeds.",
+    "description": "Extension description shown in browser and store."
+  },
+  "action_default_title": {
+    "message": "Tathabbut settings",
+    "description": "Tooltip for the browser action button."
+  }
+}

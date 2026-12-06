@@ -1,0 +1,18 @@
+{
+  "extension_name": {
+    "message": "Tathabbut",
+    "description": "اسم الإضافة كما يظهر في المتصفح والمتجر."
+  },
+  "extension_short_name": {
+    "message": "Tathabbut",
+    "description": "الاسم المختصر للإضافة."
+  },
+  "extension_description": {
+    "message": "فلتر محلي قابل للعكس لحجب أو استبدال المحتوى المسيء على فيسبوك بخصوصية تامة.",
+    "description": "وصف الإضافة في المتصفح والمتجر."
+  },
+  "action_default_title": {
+    "message": "إعدادات Tathabbut",
+    "description": "عنوان زر الإضافة في شريط المتصفح."
+  }
+}

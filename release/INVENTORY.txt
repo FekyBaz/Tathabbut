@@ -1,11 +1,13 @@
 Tathabbut local-only Release Candidate 1 package inventory
 Archive: tathabbut-local-rc1-0.2.0.zip
-SHA-256: ea23b04497a4ce305a501961deaa6feac99d67e6c93395e0642cb4e7ee1c6f6f
+SHA-256: f00a26bfb035ce68edcadb5f4a4d94a74422709b06352a66cb5a834dd2c9f9a0
 
+_locales/ar/messages.json  706 bytes
+_locales/en/messages.json  541 bytes
 background.js  4669 bytes
 chunks/policy-BGR1N5YX.js  148 bytes
 content.css  2655 bytes
-content.js  53158 bytes
+content.js  53854 bytes
 docs/MANUAL_TEST.md  2632 bytes
 docs/PRIVACY.md  2324 bytes
 docs/RESPONSIBLE_FILTERING.md  1341 bytes
@@ -15,9 +17,9 @@ icons/icon-16.png  815 bytes
 icons/icon-32.png  2006 bytes
 icons/icon-48.png  3568 bytes
 LICENSE  1100 bytes
-manifest.json  1009 bytes
-popup.html  3996 bytes
-popup.js  15483 bytes
+manifest.json  1063 bytes
+popup.html  3891 bytes
+popup.js  15708 bytes
 README.md  3230 bytes
 
 Build label: rc1; manifest version remains 0.2.0.

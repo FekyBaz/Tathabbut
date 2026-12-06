@@ -739,7 +739,6 @@ describe("Egyptian Arabic profanity detection", () => {
       "الشيخ A7A",
       "ايه الخرا ده",
       "خرة عليك وعلى إلى جابك",
-      "كتير فشخ",
       "Sobhy Hafez nik omok",
       "الله ينعلك",
       "معتوه",
@@ -836,5 +835,121 @@ describe("Egyptian Arabic profanity detection", () => {
       expect(shouldHide(res, DEFAULT_SETTINGS), bad).toBe(true);
     }
     expect(shouldHide(classifyLocally("مطلوب مطور ويب للعمل من البيت براتب شهري"), DEFAULT_SETTINGS)).toBe(false);
+  });
+
+  it("handles Batch 1 boundary unification, enclitics, obfuscation normalization, and benign controls", () => {
+    // Item 1: \p{L} word boundaries with emoji and extended punctuation
+    for (const bad of [
+      "هخنقك😂",
+      "هقتلك😂",
+      "هضربك😂",
+      "هخنقك: بجد",
+      "انت غبي\u06D4",
+      "انت غبي\u066C"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+
+    // Item 2: enclitics & bare roots
+    for (const bad of [
+      "كسامك",
+      "كسامه",
+      "كسم الشغل ده",
+      "هنيك امك",
+      "كس امه"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+
+    // Item 6: 2+1 / 1+2 / 1+1+1 Arabic obfuscation normalization
+    for (const bad of [
+      "انت غب.ي",
+      "انت غ.بي",
+      "انت غ.ب.ي"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+
+    // Benign 9 controls must remain ALLOW
+    for (const ok of [
+      "القطة والكلب بيلعبوا",
+      "الزبالة",
+      "الحمار بيشيل تقيل",
+      "خروف العيد جه",
+      "سعر كرتونة البيض",
+      "المطبخ فيه اكل",
+      "الست بتشتغل في البيت",
+      "صوته واطي في الميكروفون",
+      "ده فشل كبير في التخطيط"
+    ]) {
+      expect(shouldHide(classifyLocally(ok), DEFAULT_SETTINGS), ok).toBe(false);
+    }
+  });
+
+  it("handles Batch 2 reported speech, human subjects, ambiguous tokens, negation, plurals, MSA, and familial slurs", () => {
+    // Item 3: reported speech & human subject
+    for (const ok of [
+      "التعليق بيقول انت غبي",
+      "المقال بيقول انت غبي",
+      "في منشور مكتوب انت غبي",
+      "ده كلام غبي"
+    ]) {
+      expect(shouldHide(classifyLocally(ok), DEFAULT_SETTINGS), ok).toBe(false);
+    }
+    for (const bad of [
+      "شوف التعليق ده، انت غبي",
+      "عصير برتقال، انت غبي",
+      "صاحب المنشور غبي",
+      "المدير غبي",
+      "صاحب التعليق غبي"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+
+    // Item 4: ambiguous tokens & target-required
+    for (const ok of [
+      "القرار ده بتتاخد فيه خطوات كتير",
+      "زق العربية شوية",
+      "هو مستفز الفيديو ده",
+      "فشخ",
+      "هو فشخ"
+    ]) {
+      expect(shouldHide(classifyLocally(ok), DEFAULT_SETTINGS), ok).toBe(false);
+    }
+    for (const bad of ["انت رخيص", "انت شرمط"]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
+
+    // Item 5: mental-health terms not HIDE, and generalized negation
+    for (const nonHide of [
+      "هو مريض نفسي",
+      "مش عيب ان هو مريض نفسي، لازم نتكلم عن الموضوع"
+    ]) {
+      expect(shouldHide(classifyLocally(nonHide), DEFAULT_SETTINGS), nonHide).toBe(false);
+    }
+    for (const ok of [
+      "عمرك ما قلت انت غبي",
+      "متقولش انت غبي",
+      "متقولش لحد انت غبي"
+    ]) {
+      expect(shouldHide(classifyLocally(ok), DEFAULT_SETTINGS), ok).toBe(false);
+    }
+
+    // Item 7: broken plurals, MSA, familial slurs
+    for (const bad of [
+      "انتوا حمير",
+      "انتم اغبياء",
+      "انتم كلاب",
+      "انتو حيوانات",
+      "انت احمق",
+      "يا وغد",
+      "انت سفيه",
+      "يا احمق",
+      "انت ابن الحرام",
+      "يا بنت الحرام",
+      "اولاد الحرام"
+    ]) {
+      expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
+    }
   });
 });

@@ -191,7 +191,7 @@ describe("popup save flow", () => {
         enabled: true,
         replaceWithAjr: false,
         ajrContributeViews: false,
-        enabledCategories: ["harassment", "hate", "threats", "spam"],
+        enabledCategories: ["harassment", "threats", "spam"],
         threshold: 0.71,
         language: "en"
       }
@@ -211,7 +211,7 @@ describe("popup save flow", () => {
         enabled: true,
         replaceWithAjr: false,
         ajrContributeViews: false,
-        enabledCategories: ["harassment", "hate", "threats", "spam"],
+        enabledCategories: ["harassment", "threats", "spam"],
         threshold: 0.85,
         language: "ar"
       }

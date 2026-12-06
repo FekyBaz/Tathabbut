@@ -146,9 +146,12 @@ const ar: LocaleStrings = {
 
 export const STRINGS: Record<Language, LocaleStrings> = { ar, en };
 
-/** Resolve any stored value to a supported language; unknown means Arabic. */
+/** Resolve any stored value to a supported language; falls back to browser UI language or Arabic. */
 export function pickLanguage(value: unknown): Language {
-  return value === "en" ? "en" : "ar";
+  if (value === "en" || value === "ar") return value;
+  const uiLang = typeof chrome !== "undefined" ? chrome.i18n?.getUILanguage?.() : undefined;
+  if (typeof uiLang === "string" && uiLang.toLowerCase().startsWith("en")) return "en";
+  return "ar";
 }
 
 export function t(lang: Language): LocaleStrings {
