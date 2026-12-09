@@ -59,7 +59,6 @@ const SEVERE_PROFANITY_TOKENS = [
   "داعر[هة]?",
   "زاني[هة]?",
   "عرص",
-  "حرام",
   "معرص[هة]?",
   "تعريص",
   "خول",
@@ -95,9 +94,6 @@ const SEVERE_PROFANITY_TOKENS = [
   "نيك",
   "خرونج",
   "خرنج",
-  "شخوا",
-  "يشخ",
-  "شخيت",
   "خنيث",
   "خنثي",
   "منيك",
@@ -159,10 +155,9 @@ const CURSE_TARGETS = [
 ].join("|");
 
 // Expanded Egyptian Arabic personal insults (require vocative or pronoun target).
-const TARGETED_EGYPTIAN_INSULTS = [
+const TARGETED_EGYPTIAN_INSULT_LIST = [
   "علق",
   "عرص",
-  "حرام",
   "معرص[هة]?",
   "خول",
   "واطي[هة]?",
@@ -189,7 +184,7 @@ const TARGETED_EGYPTIAN_INSULTS = [
   "رخم[هة]?",
   "غلس[هة]?",
   "بارد[هة]?",
-  "شرمط",
+  "شرمط[هة]?",
   "احمق",
   "سفيه[هة]?",
   "وغد",
@@ -219,8 +214,19 @@ const TARGETED_EGYPTIAN_INSULTS = [
   "عديم(?:\\s+الرباية|\\s+الشرف|\\s+الدم)",
   "مش\\s+متربي[هة]?",
   "وش\\s+(?:الجزمة|الفقر)",
-  "كيس\\s+زبالة"
-].join("|");
+  "كيس\\s+زبالة",
+  // «مستفز» names a person only when it is not followed by a noun object
+  // ("هو مستفز الفيديو ده" describes the video). The closed adverb list keeps
+  // the person forms ("هو مستفز", "انت مستفز جدا").
+  "مستفز[هة]?(?!\\s+(?!جدا|اوي|خالص|بشكل|فشخ)\\p{L})",
+  "رخيص[هة]?"
+];
+const TARGETED_EGYPTIAN_INSULTS = TARGETED_EGYPTIAN_INSULT_LIST.join("|");
+// Third-person «رخيص» is ordinary price/quality talk ("هي رخيصة جدا"), so that
+// token stays second-person and vocative only.
+const TARGETED_EGYPTIAN_INSULTS_THIRD = TARGETED_EGYPTIAN_INSULT_LIST
+  .filter((token) => token !== "رخيص[هة]?")
+  .join("|");
 
 export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // 1. Severe standalone Egyptian Arabic profanity (supports و/ف + ب/ل/ك + ال prefixes)
@@ -233,13 +239,13 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // 4. Vocative Egyptian insults (supports both "يا عرص" and attached "ياعرص")
   new RegExp(`${WORD_START}يا\\s*(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
   // 5. Second-person Egyptian insults (with negation guard)
-  new RegExp(`${WORD_START}${AR_NEGATION}(?:انت|انتي|انتو|انتوا|انتم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد|رخيص)${WORD_END}`, "u"),
+  new RegExp(`${WORD_START}${AR_NEGATION}(?:انت|انتي|انتو|انتوا|انتم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
   // 6. Third-person Egyptian insults (with negation guard)
-  new RegExp(`${WORD_START}${AR_NEGATION}(?:هو|هي|هم|هما)\\s+(?:${TARGETED_EGYPTIAN_INSULTS})${WORD_END}`, "u"),
+  new RegExp(`${WORD_START}${AR_NEGATION}(?:هو|هي|هم|هما)\\s+(?:${TARGETED_EGYPTIAN_INSULTS_THIRD})${WORD_END}`, "u"),
   // 7. Standalone or demonstrative/nominal Egyptian Arabic put-downs (ساذج، جهل، خروف، فاشل ادج، الفشل بنفسه، قمة الفشل)
   new RegExp(`${WORD_START}${AR_NEGATION}(?:ساذج[هة]?|جهل|فاشل\\s+ادج|الفشل\\s+بنفسه|قمة\\s+(?:ال)?فشل|شايب\\s+وعايب|مترباش|عديم\\s+التربي[هة])${WORD_END}`, "u"),
   new RegExp(`^[\\s،,.!?؟]*(?:خروف|اوساخ)[\\s،,.!?؟]*$`, "u"),
-  new RegExp(`${WORD_START}(?:ده|دي|دا|كلامك|تفكيرك|رايك|عقلك|شخص|انسان|واحد|واحد[هة]|راجل|ست|بني\\s+ادم)\\s+(?:قمة\\s+)?(?:ال)?(?:غبي[هة]?|فاشل[هة]?|جاهل[هة]?|ساذج[هة]?|جهل|(?<!(?:ده|دي|دا)\\s+)فشل|غباء|تخلف|هبل|عبط|سفال[هة]|وقاح[هة]|قذار[هة]|وساخ[هة])${WORD_END}`, "u"),
+  new RegExp(`${WORD_START}(?:(?:ال)?(?:شخص|انسان|واحد[هة]?|راجل|ست|بني\\s+ادم|بنت|ولد|عيل|طفل|كلامك|تفكيرك|رايك|عقلك)\\s+(?:(?:ده|دي|دا)\\s+)?|^[\\s،,.!?؟]*(?:ده|دي|دا)\\s+)(?:قمة\\s+)?(?:ال)?(?:غبي[هة]?|فاشل[هة]?|جاهل[هة]?|ساذج[هة]?|جهل|(?<!(?:ده|دي|دا)\\s+)فشل|غباء|تخلف|هبل|عبط|سفال[هة]|وقاح[هة]|قذار[هة]|وساخ[هة])${WORD_END}`, "u"),
   // 8. Third-person demonstrative insults (الكلب ده، الاهبل ده، الفاشل ده، التيس ده، الخروف ده...)
   new RegExp(`${WORD_START}${AR_NEGATION}(?:ال)?(?:كلب|اهبل|فاشل|غبي|ندل|عبيط|حقير|وسخ|متخلف|تيس|خروف)\\s+(?:ده|دا|دي|دول)${WORD_END}`, "u"),
   // 9. Second-person lack-of-understanding attack & vocative "يا عديم الفهم..."
@@ -258,7 +264,14 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // 15. Human-subject + insult predicate (صاحب المنشور غبي، المدير غبي، صاحب التعليق غبي)
   new RegExp(`${WORD_START}${AR_NEGATION}(?:صاحب\\s+(?:ال)?(?:منشور|بوست|تعليق|كومنت|مقال|فيديو|قناة|حساب)|(?:ال)?(?:مدير|كاتب|مذيع|لاعب|راجل|شخص))\\s+(?:${TARGETED_EGYPTIAN_INSULTS})${WORD_END}`, "u"),
   // 16. Second-person plural insults (انتوا حمير، انتم اغبياء، انتم كلاب، انتو حيوانات)
-  new RegExp(`${WORD_START}${AR_NEGATION}(?:انتوا|انتو|انتم)\\s+(?:حمير|اغبياء|كلاب|حيوانات|بهايم|تافهين|حقراء|سفهاء|جهلاء|فاشلين|فشلة|اوساخ|مجانين|هبل|متخلفين)${WORD_END}`, "u")
+  new RegExp(`${WORD_START}${AR_NEGATION}(?:انتوا|انتو|انتم)\\s+(?:حمير|اغبياء|كلاب|حيوانات|بهايم|تافهين|حقراء|سفهاء|جهلاء|فاشلين|فشلة|اوساخ|مجانين|هبل|متخلفين)${WORD_END}`, "u"),
+  // 17. Mental-health vocabulary is context-dependent. On its own it is REVIEW;
+  // it escalates to HIDE only inside an insulting frame with a personal target.
+  new RegExp(`${WORD_START}(?:ال)?مريض[هة]?\\s+نفسي[هة]?${WORD_END}`, "u"),
+  new RegExp(`${WORD_START}${AR_NEGATION}(?:انت|انتي|انتو|انتوا|انتم)\\s+(?:ال)?مريض[هة]?\\s+نفسي[هة]?${WORD_END}`, "u"),
+  // 18. Excrement verbs without the و/ف proclitic wrapper: «فشخوا» (they
+  // crushed) is ordinary match talk and must not resolve to ف + شخوا.
+  new RegExp(`${WORD_START}(?:شخوا|يشخ|شخيت)${WORD_END}`, "u")
 ];
 
 export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
@@ -281,5 +294,8 @@ export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
   "harassment.ar-eg-direct-putdown-phrase",
   "harassment.arabizi-eg-profanity",
   "harassment.ar-eg-human-subject-insult",
-  "harassment.ar-eg-second-person-plural-insult"
+  "harassment.ar-eg-second-person-plural-insult",
+  "harassment.ar-eg-mental-health-review",
+  "harassment.ar-eg-mental-health-target",
+  "harassment.ar-eg-excrement-verb"
 ];

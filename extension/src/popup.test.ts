@@ -191,7 +191,7 @@ describe("popup save flow", () => {
         enabled: true,
         replaceWithAjr: false,
         ajrContributeViews: false,
-        enabledCategories: ["harassment", "threats", "spam"],
+        enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.71,
         language: "en"
       }
@@ -211,11 +211,22 @@ describe("popup save flow", () => {
         enabled: true,
         replaceWithAjr: false,
         ajrContributeViews: false,
-        enabledCategories: ["harassment", "threats", "spam"],
+        enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.85,
         language: "ar"
       }
     });
+  });
+
+  it("keeps the hidden hate category in storage when saving", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, enabledCategories: ["harassment", "hate", "threats", "spam"] };
+    await loadPopupModule();
+    // The hate control is not in the popup until its taxonomy lands.
+    expect(document.querySelector('input[name="category"][value="hate"]')).toBeNull();
+    (document.getElementById("save") as HTMLButtonElement).click();
+    await settle(150);
+    const saved = mocks().set.mock.calls.at(-1)?.[0] as { tathabbutSettings: { enabledCategories: string[] } };
+    expect(saved.tathabbutSettings.enabledCategories).toEqual(["harassment", "hate", "threats", "spam"]);
   });
 
   it("clears a legacy API setting and revokes its saved optional host permission", async () => {

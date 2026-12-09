@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Category, type UserSettings } from "./policy";
+import { CATEGORIES, DEFAULT_SETTINGS, type Category, type UserSettings } from "./policy";
 import { DEBUG_FLAG_KEY, STATUS_KEY, statusViewModel, type ContentStatus } from "./diagnostics";
 import { pickLanguage, t, type Language, type LocaleStrings } from "./i18n";
 
@@ -34,10 +34,21 @@ const stUpdated = byId<HTMLElement>("st-updated");
 const stSource = byId<HTMLElement>("st-source");
 const stSkips = byId<HTMLElement>("st-skips");
 
-function selectedCategories(): Category[] {
-  return Array.from(document.querySelectorAll<HTMLInputElement>('input[name="category"]:checked'))
-    .map((input) => input.value)
-    .filter((value): value is Category => DEFAULT_SETTINGS.enabledCategories.includes(value as Category));
+// A category with no control in the popup (hate stays hidden until its taxonomy
+// lands) keeps whatever storage already holds. Saving must never narrow
+// enabledCategories to the visible checkboxes: opening the popup and pressing
+// save used to switch the hate rules off in storage.
+function selectedCategories(stored: UserSettings): Category[] {
+  const controlled = new Set(
+    Array.from(document.querySelectorAll<HTMLInputElement>('input[name="category"]'))
+      .map((input) => input.value as Category)
+  );
+  const checked = new Set(
+    Array.from(document.querySelectorAll<HTMLInputElement>('input[name="category"]:checked'))
+      .map((input) => input.value as Category)
+  );
+  return CATEGORIES.filter((category) =>
+    controlled.has(category) ? checked.has(category) : stored.enabledCategories.includes(category));
 }
 
 function settingsFromStored(value: unknown): UserSettings {
@@ -223,11 +234,12 @@ async function load(): Promise<void> {
 
 byId<HTMLButtonElement>("save").addEventListener("click", async () => {
   try {
+    const stored = settingsFromStored((await chrome.storage.sync.get("tathabbutSettings")).tathabbutSettings);
     const value: UserSettings = {
       enabled: enabled.checked,
       replaceWithAjr: replaceWithAjr.checked,
       ajrContributeViews: ajrContributeViews.checked,
-      enabledCategories: selectedCategories(),
+      enabledCategories: selectedCategories(stored),
       threshold: sensitivityToThreshold(Number(threshold.value)),
       language: pickLanguage(languageSelect.value)
     };
