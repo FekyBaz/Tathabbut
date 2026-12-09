@@ -61,14 +61,16 @@ const CONTEXTUAL_RULE_IDS: ReadonlySet<string> = new Set([
   "harassment.ambiguous-mockery", // sarcasm/mockery without an explicit addressee
   "hate.placeholder-group",       // placeholder word "group" does not identify an identity
   "spam.generic-promotion",       // a generic phrase can also occur in legitimate promotion
-  "spam.prize-phrase-only"        // a prize phrase alone lacks solicitation/deception context
+  "spam.prize-phrase-only",       // a prize phrase alone lacks solicitation/deception context
+  "harassment.ar-eg-mental-health-review" // mental-health vocabulary is descriptive without an insulting frame
 ]);
 
 const CONTEXTUAL_RULE_REASONS: Readonly<Record<string, string>> = {
   "harassment.ambiguous-mockery": "Mockery phrase is context-dependent and has no explicit target.",
   "hate.placeholder-group": "The literal group placeholder does not identify a protected group.",
   "spam.generic-promotion": "Generic promotion wording lacks enough evidence for automatic spam hiding.",
-  "spam.prize-phrase-only": "Prize wording alone does not establish deceptive or unsolicited solicitation."
+  "spam.prize-phrase-only": "Prize wording alone does not establish deceptive or unsolicited solicitation.",
+  "harassment.ar-eg-mental-health-review": "Mental-health vocabulary is descriptive unless an insulting frame names a person."
 };
 
 export function normalizeForRules(text: string): string {
@@ -148,18 +150,79 @@ function isOnlyQuotedText(text: string): boolean {
   return text.replace(QUOTED_SEGMENT, "").replace(/[\s،,.!?؟"'“”«»]/g, "") === "";
 }
 
-function removeSentenceLocalCues(text: string, cuePattern: RegExp): string {
-  return text.split(/(?<=[.!?؟\n])/u).map((sentence) => {
-    const cue = cuePattern.exec(sentence);
-    cuePattern.lastIndex = 0;
-    if (!cue) return sentence;
+// A reporting cue governs a reported predicate, not the rest of the sentence.
+// Excise exactly that predicate (or exactly one quoted span) and leave
+// everything else in classification, so a cue prefix cannot launder an attack.
+const CUE_CONNECTORS = [
+  "لها", "لهم", "ليهم", "ليه", "ليا", "لنا", "لهن", "هن", "كم", "كن", "نا", "يه", "حد",
+  "له", "لك", "لي", "عنه", "عنها", "عليه", "عليها", "بيه", "بها", "منه", "منها",
+  "انه", "انها", "انهم", "انهو", "انك", "اني", "انا", "ان", "كده", "that"
+].sort((a, b) => b.length - a.length);
+const CUE_CONNECTOR = new RegExp(`^(?:[\\s،,:]+|(?:${CUE_CONNECTORS.join("|")})(?![\\p{L}]))`, "u");
+const QUOTED_SPAN = /["“”«»][^"“”«»]*["“”«»]|'[^']*'/;
+const FIRST_PERSON_LEAD = /(?:^|\bthen\s+)i\s*$|(?:^|\s)(?:انا|احنا)\s*$/iu;
+const MAX_GOVERNED_SPAN = 40;
+
+function skipConnectors(text: string): number {
+  let index = 0;
+  for (let guard = 0; guard < 8; guard += 1) {
+    const skipped = CUE_CONNECTOR.exec(text.slice(index));
+    if (!skipped || skipped[0].length === 0) break;
+    index += skipped[0].length;
+  }
+  return index;
+}
+
+// Length of the text the cue governs, measured from the end of the cue. The
+// span is the engine's own longest rule match that starts there, so it is
+// exactly as wide as the abuse evidence and cannot drift from the lexicon.
+function governedSpanLength(rest: string): number {
+  const start = skipConnectors(rest);
+  const from = rest.slice(start);
+  if (/^["“”«»']/.test(from)) {
+    const quoted = QUOTED_SPAN.exec(from);
+    return quoted && quoted.index === 0 ? quoted[0].length : from.length;
+  }
+  let longest = 0;
+  for (const category of CATEGORIES) {
+    for (const pattern of patterns[category]) {
+      const anchored = new RegExp(pattern.source, pattern.flags.replace("g", ""));
+      const match = anchored.exec(from);
+      if (match && match.index === 0 && match[0].length > longest) longest = match[0].length;
+    }
+  }
+  if (longest === 0) return 0;
+  return start + Math.min(longest, MAX_GOVERNED_SPAN);
+}
+
+function cutReportedSpansInSentence(sentence: string, cuePattern: RegExp): string {
+  const cue = new RegExp(cuePattern.source, cuePattern.flags.includes("g") ? cuePattern.flags : cuePattern.flags + "g");
+  const matches: RegExpExecArray[] = [];
+  let found: RegExpExecArray | null;
+  while ((found = cue.exec(sentence)) !== null) {
+    matches.push(found);
+    if (found[0].length === 0) cue.lastIndex += 1;
+  }
+  // Last to first, so an inner cue resolves before an outer one and the
+  // offsets collected above stay valid. Spans are blanked in place.
+  let text = sentence;
+  for (let index = matches.length - 1; index >= 0; index -= 1) {
+    const match = matches[index];
     // A first-person author clause such as "I told him you're pathetic" is
-    // authored speech, not third-party reporting. Do not truncate it at the
-    // embedded reporting verb; the target-specific rules can assess the rest.
-    const lead = sentence.slice(0, cue.index);
-    if (/(?:^|\bthen\s+)i\s*$/i.test(lead) || /(?:^|\s)(?:انا|احنا)\s*$/u.test(lead)) return sentence;
-    return lead;
-  }).join(" ");
+    // authored speech, not third-party reporting. Do not cut it.
+    if (FIRST_PERSON_LEAD.test(sentence.slice(0, match.index))) continue;
+    const cueEnd = match.index + match[0].length;
+    const length = governedSpanLength(sentence.slice(cueEnd));
+    if (length <= 0) continue;
+    text = text.slice(0, cueEnd) + " ".repeat(length) + text.slice(cueEnd + length);
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function removeSentenceLocalCues(text: string, cuePattern: RegExp): string {
+  return text.split(/(?<=[.!?؟\n])/u)
+    .map((sentence) => cutReportedSpansInSentence(sentence, cuePattern))
+    .join(" ");
 }
 
 function classificationText(normalized: string): string {
@@ -177,6 +240,10 @@ function classificationText(normalized: string): string {
     " "
   );
   text = text.replace(/\(\s*(?:قولتلك|قلتلك|قالي)\b[^)]*\)/gu, " ");
+  // Reported spans are cut before the quote handling below, because that block
+  // replaces quote characters with spaces and the quoted-span branch would then
+  // have nothing left to measure.
+  text = removeSentenceLocalCues(text, REPORTING_CUE);
   if (QUOTE_META_CUE.test(text)) {
     // Preserve a sentence boundary when a quoted segment ends with terminal
     // punctuation: eating the period would merge the reported sentence with a
@@ -191,9 +258,6 @@ function classificationText(normalized: string): string {
   if (discussion) {
     text = text.slice(0, discussion.index) + " " + text.slice(discussion.index + discussion[0].length);
   }
-  // Attribution suppresses only the sentence it governs. A report earlier in
-  // a multi-sentence comment must not erase a later authored attack.
-  text = removeSentenceLocalCues(text, REPORTING_CUE);
   // A narrow reported joke/performance cue protects quoted threats without
   // suppressing direct statements that merely discuss a play or comedy.
   const bodyThreatReport = /\b(?:he|she|they|someone)\s+(?:joked|jokes|quipped)\b(?=[^.!?؟]{0,100}["“”«»'][^.!?؟]{0,100}\b(?:break|smash)\s+(?:your|his|her|their)\s+(?:jaw|nose|arm|leg|hand|finger|neck|ribs)\b)/i;
