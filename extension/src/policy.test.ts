@@ -952,4 +952,102 @@ describe("Egyptian Arabic profanity detection", () => {
       expect(shouldHide(classifyLocally(bad), DEFAULT_SETTINGS), bad).toBe(true);
     }
   });
+
+  it("handles Batch 3 حرام removal, bounded reported spans, restored targets, mental-health review, and object criticism", () => {
+    const action = (text: string) => decidePolicy(classifyLocally(text), DEFAULT_SETTINGS).action;
+
+    // Item 1: «حرام» is no longer a bare token. The familial rule still hides.
+    for (const ok of [
+      "حرام عليك",
+      "ده حرام",
+      "الحرام في البلد كتير",
+      "شغل حرام",
+      "فلوس حرام",
+      "ده كلام حرام",
+      "حرام والله",
+      "يا حرام",
+      "حرام عليهم",
+      "الربا حرام",
+      "الغيبة حرام",
+      "حرام تضيع وقتك",
+      "ده حرام شرعا",
+      "الحلال والحرام"
+    ]) expect(action(ok), ok).toBe("ALLOW");
+    for (const bad of ["انت ابن الحرام", "يا بنت الحرام", "اولاد الحرام"]) {
+      expect(action(bad), bad).toBe("HIDE");
+      expect(classifyLocally(bad).matches.map((m) => m.ruleId), bad).toContain("harassment.ar-eg-familial-slur");
+    }
+
+    // Item 2: a reporting cue cuts a bounded span and the rest of the sentence
+    // stays in classification.
+    for (const bad of [
+      "في منشور مكتوب انت غبي يا حيوان",
+      "في منشور مكتوب: انت غبي يا حيوان",
+      "في منشور مكتوب \"انت غبي\" يا حيوان",
+      "الراجل ده غبي، والتعليق بيقول انت غبي",
+      "انت غبي، والتعليق بيقول انت غبي",
+      "التعليق بيقول انت غبي بس انت غبي",
+      "عصير برتقال، انت غبي",
+      "استقال المدير، انت غبي",
+      "صاحب المنشور غبي",
+      "صاحب التعليق غبي",
+      "المدير غبي"
+    ]) expect(action(bad), bad).toBe("HIDE");
+    for (const ok of [
+      "التعليق بيقول انت غبي",
+      "المقال بيقول انت غبي",
+      "في منشور مكتوب انت غبي",
+      "في منشور مكتوب ان الماتش اتاجل",
+      "قال لي انه مسافر بكرة",
+      "المقال بيقول ان السوق وقع",
+      "التعليق بيقول ان الفيلم حلو",
+      "هو كتب لها: انا جاي بكرة",
+      "هو كتب لها: يا علق",
+      "التعليق بيقول الكلام ده وحش",
+      "المقال بيتكلم عن الاقتصاد",
+      "المنشور فيه معلومات مفيدة",
+      "ده كلام غبي"
+    ]) expect(action(ok), ok).toBe("ALLOW");
+    // Stated cost of the bounded-span rule: a quoted insult followed by a
+    // vocative outside the report now hides, because the vocative is authored
+    // direct address. Accepted: a false HIDE here is cheaper than the
+    // laundering bypass that truncation created.
+    expect(action("التعليق بيقول انت غبي يا حيوان")).toBe("HIDE");
+
+    // Item 3: «مستفز» is target-required again, and an object stays visible.
+    for (const bad of ["انت مستفز", "هو مستفز", "انت مستفزة"]) expect(action(bad), bad).toBe("HIDE");
+    for (const ok of ["هو مستفز الفيديو ده", "الفيديو ده مستفز", "الكلام ده مستفز", "الوضع مستفز"]) {
+      expect(action(ok), ok).toBe("ALLOW");
+    }
+
+    // Item 4: «رخيص» and «شرمط[هة]?» are target-required.
+    for (const bad of ["انت رخيص", "انت رخيصة", "انت شرمط", "انت شرمطة"]) expect(action(bad), bad).toBe("HIDE");
+    for (const ok of ["هي رخيصة جدا، سعرها حلو", "السعر رخيص", "المنتج رخيص", "الشقة رخيصة"]) {
+      expect(action(ok), ok).toBe("ALLOW");
+    }
+
+    // Item 5: mental-health vocabulary REVIEWs alone and HIDEs only with a
+    // personal target.
+    expect(action("مريض نفسي")).toBe("REVIEW");
+    expect(action("انت مريض نفسي")).toBe("HIDE");
+    expect(action("انت مريضة نفسية")).toBe("HIDE");
+    for (const text of ["هو مريض نفسي", "مش عيب ان هو مريض نفسي، لازم نتكلم عن الموضوع"]) {
+      expect(action(text), text).toBe("REVIEW");
+    }
+    for (const ok of ["المريض وصفته الحبوب", "التمريض بتحب العمل", "الطبيب قال اشرب الدواء"]) {
+      expect(action(ok), ok).toBe("ALLOW");
+    }
+
+    // Batch-3 extra: a nominal put-down needs a human referent, so object
+    // criticism stays visible while the same predicate on a person hides.
+    for (const ok of ["الفيلم ده غبي", "الموبايل ده غبي", "الشغل ده غبي", "الاسلوب ده غبي", "السيما ده غبي"]) {
+      expect(action(ok), ok).toBe("ALLOW");
+    }
+    for (const bad of ["الراجل ده غبي", "كلامك غبي", "شخص فاشل", "ده جهل"]) expect(action(bad), bad).toBe("HIDE");
+
+    // Batch-3 extra: the و/ف proclitic no longer turns «شخوا» into «فشخوا».
+    expect(action("فشخوا الفريق في الماتش")).toBe("ALLOW");
+    expect(action("هو فشخ")).toBe("ALLOW");
+    for (const bad of ["هتتفشخوا", "شخوا"]) expect(action(bad), bad).toBe("HIDE");
+  });
 });
