@@ -103,6 +103,9 @@ describe("classifyLocally", () => {
       specificity: "high"
     });
   });
+  it("does not classify an insult inside a reported quoted sentence with a saying bridge", () => {
+    expect(classifyLocally('The report quoted him saying you are an idiot during the hearing.').labels).toEqual([]);
+  });
   it("limits reported-speech suppression to its sentence", () => {
     for (const text of [
       "She said you are an idiot. I replied that you're pathetic.",
