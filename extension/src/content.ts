@@ -830,23 +830,42 @@ function createFeedbackControl(target: Element, decision: Decision): HTMLSpanEle
   prompt.textContent = strings.feedbackPrompt;
   wrapper.appendChild(prompt);
 
-  const record = (verdict: Verdict): void => {
+  const clearFailureNotice = (): void => {
+    wrapper.querySelector(".tathabbut-feedback-failed")?.remove();
+  };
+
+  // Success is shown only after chrome.storage.local confirms the write. A
+  // rejected write keeps the buttons usable and says plainly that nothing was
+  // stored, so the reader can retry instead of being told a verdict was kept.
+  const record = async (verdict: Verdict): Promise<void> => {
     const hiddenText = textForUnit(target);
-    void recordFeedback({
-      text: hiddenText,
-      verdict,
-      categories: decision.categories,
-      ruleIds: decision.ruleIds,
-      threshold: settings.threshold,
-      language: settings.language
-    }).catch(() => {
-      // Storage can be unavailable; a failed verdict must never break the page.
-    });
+    const controls = Array.from(wrapper.querySelectorAll<HTMLButtonElement>(".tathabbut-feedback-btn"));
+    for (const control of controls) control.disabled = true;
+    clearFailureNotice();
+    try {
+      await recordFeedback({
+        text: hiddenText,
+        verdict,
+        categories: decision.categories,
+        ruleIds: decision.ruleIds,
+        threshold: settings.threshold,
+        language: settings.language
+      });
+    } catch {
+      for (const control of controls) control.disabled = false;
+      const failed = document.createElement("span");
+      failed.className = "tathabbut-feedback-failed";
+      failed.setAttribute("role", "alert");
+      failed.textContent = strings.feedbackFailed;
+      wrapper.appendChild(failed);
+      debugLog("feedback", { candidateId: diagnosticCandidateId(target), verdict, stored: false });
+      return;
+    }
     const saved = document.createElement("span");
     saved.className = "tathabbut-feedback-saved";
     saved.textContent = strings.feedbackSaved;
     wrapper.replaceChildren(saved);
-    debugLog("feedback", { candidateId: diagnosticCandidateId(target), verdict });
+    debugLog("feedback", { candidateId: diagnosticCandidateId(target), verdict, stored: true });
   };
 
   const addVerdictButton = (verdict: Verdict, label: string): void => {
@@ -856,7 +875,10 @@ function createFeedbackControl(target: Element, decision: Decision): HTMLSpanEle
     control.dataset.verdict = verdict;
     control.textContent = label;
     control.setAttribute("aria-label", label);
-    control.addEventListener("click", () => record(verdict), { once: true });
+    // Not once:true — a failed write must leave the control able to retry.
+    control.addEventListener("click", () => {
+      void record(verdict);
+    });
     wrapper.appendChild(control);
   };
 

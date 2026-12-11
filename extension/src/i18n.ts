@@ -62,10 +62,12 @@ export interface LocaleStrings {
   feedbackCountLabel: string;
   feedbackEmpty: string;
   feedbackExport: string;
+  feedbackExportWarning: string;
   feedbackClear: string;
   feedbackExported: string;
   feedbackCleared: string;
   feedbackStorageFailed: string;
+  feedbackFailed: string;
 }
 
 const en: LocaleStrings = {
@@ -117,14 +119,16 @@ const en: LocaleStrings = {
   feedbackSaved: "Saved, thanks.",
   feedbackAria: "Rate this hide decision",
   feedbackLegend: "Your verdicts on hides",
-  feedbackHint: "Kept on this device only, and nothing is sent anywhere. Export downloads a file to your computer.",
+  feedbackHint: "Kept on this device only, and nothing is sent anywhere. The hidden text itself is saved with your verdict, so it can contain a name, a mention, or a phone number.",
   feedbackCountLabel: "Verdicts recorded",
   feedbackEmpty: "No verdicts yet.",
   feedbackExport: "Export verdicts",
+  feedbackExportWarning: "The exported file contains the hidden comment text, which may include personal information. Read it before you share it.",
   feedbackClear: "Clear verdicts",
   feedbackExported: "Exported.",
   feedbackCleared: "Cleared.",
-  feedbackStorageFailed: "Could not reach verdict storage."
+  feedbackStorageFailed: "Could not reach verdict storage.",
+  feedbackFailed: "Not saved. Try again."
 };
 
 const ar: LocaleStrings = {
@@ -176,14 +180,16 @@ const ar: LocaleStrings = {
   feedbackSaved: "اتسجّل، شكراً.",
   feedbackAria: "قيّم قرار الحجب",
   feedbackLegend: "أحكامك على الحجب",
-  feedbackHint: "بتتحفظ على جهازك بس، ومفيش حاجة بتتبعت. التصدير بينزّل ملف على جهازك.",
+  feedbackHint: "بتتحفظ على جهازك بس، ومفيش حاجة بتتبعت. النص المخفي نفسه بيتحفظ مع حكمك، فممكن يكون فيه اسم أو منشن أو رقم تليفون.",
   feedbackCountLabel: "عدد الأحكام",
   feedbackEmpty: "لسه مفيش أحكام.",
   feedbackExport: "تصدير الأحكام",
+  feedbackExportWarning: "الملف اللي هيتنزّل فيه نص التعليقات المخفية، وممكن يكون فيه بيانات شخصية. راجعه قبل ما تشاركه.",
   feedbackClear: "مسح الأحكام",
   feedbackExported: "تم التصدير.",
   feedbackCleared: "اتمسحت.",
-  feedbackStorageFailed: "تعذر الوصول لتخزين الأحكام."
+  feedbackStorageFailed: "تعذر الوصول لتخزين الأحكام.",
+  feedbackFailed: "متحفظش. جرّب تاني."
 };
 
 export const STRINGS: Record<Language, LocaleStrings> = { ar, en };

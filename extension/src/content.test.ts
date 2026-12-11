@@ -40,6 +40,7 @@ function fixture(): string {
 let storedSettings: unknown;
 let storedDebug: unknown;
 let localSets: Array<Record<string, unknown>>;
+let localSetFails: boolean;
 let changeListeners: Array<(changes: Record<string, unknown>, area: string) => void>;
 
 function installChromeStub(): void {
@@ -51,6 +52,7 @@ function installChromeStub(): void {
     })
   };
   localSets = [];
+  localSetFails = false;
   const local = {
     get: vi.fn(async (keys: unknown) => {
       const names = typeof keys === "string" ? [keys] : (keys as string[]);
@@ -61,6 +63,7 @@ function installChromeStub(): void {
       return out;
     }),
     set: vi.fn(async (items: Record<string, unknown>) => {
+      if (localSetFails) throw new Error("storage write rejected");
       localSets.push(items);
     })
   };
@@ -2254,5 +2257,53 @@ describe("local verdict control on a hidden unit", () => {
     await settle();
     expect(comment.textContent).toContain("انت غبي");
     expect(mod).toBeTruthy();
+  });
+});
+
+describe("verdict control when the storage write fails", () => {
+  it("says it was not stored, keeps the control usable, and records nothing", async () => {
+    document.body.innerHTML = '<div role="comment" id="verdict-fail"><span>انت غبي</span></div>';
+    await loadContentModule();
+    const comment = byId("verdict-fail");
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
+    const control = comment.querySelector<HTMLElement>(".tathabbut-feedback")!;
+    localSetFails = true;
+
+    control.querySelectorAll<HTMLButtonElement>("button")[0].click();
+    await settle();
+
+    expect(control.textContent).toContain("متحفظش");
+    expect(control.textContent).not.toContain("اتسجّل");
+    const buttons = control.querySelectorAll<HTMLButtonElement>(".tathabbut-feedback-btn");
+    expect(buttons).toHaveLength(2);
+    expect(Array.from(buttons).every((button) => button.disabled === false)).toBe(true);
+    const written = localSets.map((items) => items[FEEDBACK_KEY]).filter(Boolean);
+    expect(written).toHaveLength(0);
+  });
+
+  it("saves on a retry once storage works again", async () => {
+    document.body.innerHTML = '<div role="comment" id="verdict-retry"><span>انت غبي</span></div>';
+    await loadContentModule();
+    const comment = byId("verdict-retry");
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
+    const control = comment.querySelector<HTMLElement>(".tathabbut-feedback")!;
+
+    localSetFails = true;
+    control.querySelectorAll<HTMLButtonElement>("button")[0].click();
+    await settle();
+    expect(control.textContent).toContain("متحفظش");
+
+    localSetFails = false;
+    control.querySelectorAll<HTMLButtonElement>("button")[1].click();
+    await settle();
+
+    expect(control.textContent).toContain("اتسجّل");
+    expect(control.querySelectorAll("button")).toHaveLength(0);
+    const written = localSets
+      .map((items) => items[FEEDBACK_KEY])
+      .filter((value): value is FeedbackEntry[] => Array.isArray(value))
+      .pop();
+    expect(written).toHaveLength(1);
+    expect(written![0].verdict).toBe("wrong");
   });
 });

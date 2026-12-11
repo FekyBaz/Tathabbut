@@ -119,6 +119,7 @@ function renderTexts(): void {
   byId("feedbackLegend").textContent = strings.feedbackLegend;
   byId("feedbackHint").textContent = strings.feedbackHint;
   byId("feedbackExport").textContent = strings.feedbackExport;
+  byId("feedbackExportWarning").textContent = strings.feedbackExportWarning;
   byId("feedbackClear").textContent = strings.feedbackClear;
   reflectFeedbackCount();
 }

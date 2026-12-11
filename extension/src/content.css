@@ -153,6 +153,13 @@
   color: #1f7a3f;
   white-space: nowrap;
 }
+.tathabbut-feedback-failed {
+  color: #b3261e;
+}
+.tathabbut-feedback-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .tathabbut-feedback-btn:focus-visible {
   outline: 2px solid #1f6feb;
   outline-offset: 1px;
@@ -171,5 +178,8 @@
   }
   .tathabbut-feedback-saved {
     color: #6fcf97;
+  }
+  .tathabbut-feedback-failed {
+    color: #ff8a80;
   }
 }

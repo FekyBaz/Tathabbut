@@ -5,8 +5,14 @@
 // rules that fired, and the settings in force. Nothing is sent anywhere; the
 // user exports the file themselves when they choose to.
 //
-// What is deliberately NOT recorded: page URL, post author, user names, comment
-// ids, or any identifier of the person who wrote the text.
+// No author, account or page metadata is recorded: no page URL, no author name
+// or handle, no comment id, nothing about the reader's account.
+//
+// The hidden text itself IS stored, exactly as it was written, because a label
+// without its text cannot train anything. That text may contain personal
+// information (a name, an @mention, a phone number), so a verdict is user
+// content, not anonymous data: it leaves the device only when the user exports
+// the file and shares it themselves.
 
 export const FEEDBACK_KEY = "tathabbutFeedbackVerdicts";
 export const FEEDBACK_SCHEMA = 1;

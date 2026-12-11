@@ -124,6 +124,15 @@ describe("feedback export", () => {
     expect(exported.verdicts.map((entry) => entry.verdict)).toEqual(["correct", "wrong"]);
   });
 
+  it("rejects instead of pretending a verdict was stored", async () => {
+    const local = (globalThis as unknown as { chrome: { storage: { local: { set: unknown } } } })
+      .chrome.storage.local as { set: (items: Record<string, unknown>) => Promise<void> };
+    local.set = async () => {
+      throw new Error("quota exceeded");
+    };
+    await expect(recordFeedback(input("انت غبي"), 1000)).rejects.toThrow("quota exceeded");
+  });
+
   it("names the file by date", () => {
     expect(feedbackFileName(Date.parse("2026-12-11T10:00:00Z"))).toBe("tathabbut-verdicts-2026-12-11.json");
   });

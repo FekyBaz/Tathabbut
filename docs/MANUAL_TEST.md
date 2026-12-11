@@ -27,6 +27,8 @@ Use self-authored or otherwise consent-safe examples only.
 - [ ] Confirm the old API URL setting is removed on first popup open after upgrading; note any permission cleanup warning.
 - [ ] On a hidden item, answer the verdict control ("صح" or "غلط") and confirm it turns into a short confirmation and cannot be answered twice.
 - [ ] Confirm the reveal button still works after answering, and that the exported JSON (popup → "تصدير الأحكام") contains the hidden text, the verdict, and the rule identifiers, with no URL, author, or account data.
+- [ ] Confirm the export warning is visible next to the export button in both Arabic and English.
+- [ ] With storage unavailable (or a rejected write), answering must show the "not saved" message and leave both buttons usable, and the verdict must not appear in the popup count.
 
 ## Platform coverage record
 
