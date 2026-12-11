@@ -25,6 +25,8 @@ Use self-authored or otherwise consent-safe examples only.
 - [ ] Observe a long feed for responsiveness, memory growth, and queue backpressure.
 - [ ] Inspect the page console for errors and confirm no Tathabbut network request sends extracted content.
 - [ ] Confirm the old API URL setting is removed on first popup open after upgrading; note any permission cleanup warning.
+- [ ] On a hidden item, answer the verdict control ("صح" or "غلط") and confirm it turns into a short confirmation and cannot be answered twice.
+- [ ] Confirm the reveal button still works after answering, and that the exported JSON (popup → "تصدير الأحكام") contains the hidden text, the verdict, and the rule identifiers, with no URL, author, or account data.
 
 ## Platform coverage record
 

@@ -52,6 +52,20 @@ export interface LocaleStrings {
   revealLabel: string;
   rehideLabel: string;
   revealAria: string;
+  feedbackPrompt: string;
+  feedbackCorrect: string;
+  feedbackWrong: string;
+  feedbackSaved: string;
+  feedbackAria: string;
+  feedbackLegend: string;
+  feedbackHint: string;
+  feedbackCountLabel: string;
+  feedbackEmpty: string;
+  feedbackExport: string;
+  feedbackClear: string;
+  feedbackExported: string;
+  feedbackCleared: string;
+  feedbackStorageFailed: string;
 }
 
 const en: LocaleStrings = {
@@ -96,7 +110,21 @@ const en: LocaleStrings = {
   noticeSupport: "You can reveal it again.",
   revealLabel: "Reveal content",
   rehideLabel: "Hide again",
-  revealAria: "Reveal content hidden by Tathabbut"
+  revealAria: "Reveal content hidden by Tathabbut",
+  feedbackPrompt: "Was hiding this right?",
+  feedbackCorrect: "Right",
+  feedbackWrong: "Wrong",
+  feedbackSaved: "Saved, thanks.",
+  feedbackAria: "Rate this hide decision",
+  feedbackLegend: "Your verdicts on hides",
+  feedbackHint: "Kept on this device only, and nothing is sent anywhere. Export downloads a file to your computer.",
+  feedbackCountLabel: "Verdicts recorded",
+  feedbackEmpty: "No verdicts yet.",
+  feedbackExport: "Export verdicts",
+  feedbackClear: "Clear verdicts",
+  feedbackExported: "Exported.",
+  feedbackCleared: "Cleared.",
+  feedbackStorageFailed: "Could not reach verdict storage."
 };
 
 const ar: LocaleStrings = {
@@ -141,7 +169,21 @@ const ar: LocaleStrings = {
   noticeSupport: "يمكنك إظهار المحتوى مرة أخرى.",
   revealLabel: "إظهار المحتوى",
   rehideLabel: "إعادة إخفاء",
-  revealAria: "إظهار المحتوى المخفي بواسطة تثبّت"
+  revealAria: "إظهار المحتوى المخفي بواسطة تثبّت",
+  feedbackPrompt: "كان الحجب صح؟",
+  feedbackCorrect: "صح",
+  feedbackWrong: "غلط",
+  feedbackSaved: "اتسجّل، شكراً.",
+  feedbackAria: "قيّم قرار الحجب",
+  feedbackLegend: "أحكامك على الحجب",
+  feedbackHint: "بتتحفظ على جهازك بس، ومفيش حاجة بتتبعت. التصدير بينزّل ملف على جهازك.",
+  feedbackCountLabel: "عدد الأحكام",
+  feedbackEmpty: "لسه مفيش أحكام.",
+  feedbackExport: "تصدير الأحكام",
+  feedbackClear: "مسح الأحكام",
+  feedbackExported: "تم التصدير.",
+  feedbackCleared: "اتمسحت.",
+  feedbackStorageFailed: "تعذر الوصول لتخزين الأحكام."
 };
 
 export const STRINGS: Record<Language, LocaleStrings> = { ar, en };

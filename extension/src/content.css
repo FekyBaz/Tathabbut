@@ -3,7 +3,7 @@
 }
 /* Collapse only the classified unit's own content. Never clip nested posts,
    replies, or sibling comment units inside a hidden parent. */
-.tathabbut-hidden > :not(.tathabbut-reveal):not(.tathabbut-notice):not([role="article"]):not([role="comment"]):not([data-testid="comment" i]):not([data-testid^="comment-" i]):not(.comment) {
+.tathabbut-hidden > :not(.tathabbut-reveal):not(.tathabbut-notice):not(.tathabbut-feedback):not([role="article"]):not([role="comment"]):not([data-testid="comment" i]):not([data-testid^="comment-" i]):not(.comment) {
   display: none !important;
 }
 .tathabbut-reveal,
@@ -107,3 +107,69 @@
   outline-offset: 2px;
 }
 .tathabbut-hidden-text { display: inline; }
+
+/* Local verdict on a hide: two small buttons beside the reveal control. */
+.tathabbut-feedback {
+  position: relative;
+  z-index: 2147483647;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
+  width: fit-content;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin: 4px 2px;
+  margin-inline-end: 16px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+  filter: none;
+  opacity: 0.9;
+}
+.tathabbut-feedback-prompt {
+  color: #5b6470;
+  white-space: nowrap;
+}
+.tathabbut-feedback-btn {
+  padding: 2px 9px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #f8f9fa;
+  color: #344054;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tathabbut-feedback-btn:hover {
+  opacity: 1;
+  background: #eaecf0;
+}
+.tathabbut-feedback-saved {
+  color: #1f7a3f;
+  white-space: nowrap;
+}
+.tathabbut-feedback-btn:focus-visible {
+  outline: 2px solid #1f6feb;
+  outline-offset: 1px;
+}
+@media (prefers-color-scheme: dark) {
+  .tathabbut-feedback-prompt {
+    color: #b0b3b8;
+  }
+  .tathabbut-feedback-btn {
+    border-color: #3e4042;
+    background: #242526;
+    color: #e4e6eb;
+  }
+  .tathabbut-feedback-btn:hover {
+    background: #3a3b3c;
+  }
+  .tathabbut-feedback-saved {
+    color: #6fcf97;
+  }
+}

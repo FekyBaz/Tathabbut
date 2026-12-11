@@ -3,6 +3,7 @@ import { DEBUG_FLAG_KEY, STATUS_KEY, type ContentStatus } from "./diagnostics";
 import { pickLanguage, t } from "./i18n";
 import { BoundedTaskQueue, fingerprintText, normalizeText } from "./text-engine";
 import { isValidUuid, nextAjrItem, prefetchAjrPool } from "./ajr";
+import { recordFeedback, type Verdict } from "./feedback";
 
 const ARTICLE_SELECTOR = '[role="article"]';
 // Semantic fallback units cover common web comments and standalone text blocks
@@ -361,7 +362,7 @@ export function readText(element: Element, isolateNestedText = false): string {
   // Cloning also ensures extraction never mutates the live page DOM.
   const clone = element.cloneNode(true) as Element;
   clone.querySelectorAll(
-    ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR + ", .tathabbut-reveal, .tathabbut-notice"
+    ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR + ", .tathabbut-reveal, .tathabbut-notice, .tathabbut-feedback"
   )
     .forEach((nestedUnit) => nestedUnit.remove());
   if (isolateNestedText) {
@@ -440,7 +441,7 @@ function leafServerTextBlocks(root: Element, report?: DiscoveryReport): Element[
       (child): child is HTMLElement =>
         child instanceof HTMLElement &&
         CONTAINER_TAGS.has(child.tagName.toLowerCase()) &&
-        !child.matches(".tathabbut-reveal, .tathabbut-notice, .tathabbut-hidden-text") &&
+        !child.matches(".tathabbut-reveal, .tathabbut-notice, .tathabbut-feedback, .tathabbut-hidden-text") &&
         normalizeText(child.textContent ?? "") !== ""
     );
     const ownInline = inlineTextOf(element);
@@ -666,7 +667,7 @@ function clearHiddenPresentation(target: Element): void {
   target.classList.remove(HIDDEN_CLASS);
   target.removeAttribute("data-tathabbut-hidden");
   target
-    .querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice")
+    .querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback")
     .forEach((control) => control.remove());
   target.querySelectorAll(":scope > .tathabbut-hidden-text").forEach((wrapper) => {
     wrapper.replaceWith(document.createTextNode(wrapper.textContent ?? ""));
@@ -692,13 +693,15 @@ function releaseHiddenTarget(owner: Element, target: Element, userInitiated: boo
 function reuseExistingHidePresentation(target: Element): boolean {
   const notices = Array.from(target.children).filter((child) => child.classList.contains("tathabbut-notice"));
   const buttons = Array.from(target.children).filter((child) => child.classList.contains("tathabbut-reveal"));
-  if (notices.length === 0 && buttons.length === 0) return false;
+  const feedbacks = Array.from(target.children).filter((child) => child.classList.contains("tathabbut-feedback"));
+  if (notices.length === 0 && buttons.length === 0 && feedbacks.length === 0) return false;
   if (notices.length === 0 || buttons.length === 0) {
-    [...notices, ...buttons].forEach((control) => control.remove());
+    [...notices, ...buttons, ...feedbacks].forEach((control) => control.remove());
     return false;
   }
   notices.slice(1).forEach((control) => control.remove());
   buttons.slice(1).forEach((control) => control.remove());
+  feedbacks.slice(1).forEach((control) => control.remove());
   target.classList.add(HIDDEN_CLASS);
   target.setAttribute("data-tathabbut-hidden", "true");
   return true;
@@ -756,13 +759,20 @@ interface Decision {
   action: "ALLOW" | "HIDE" | "REVIEW";
   reason: string;
   category?: Category;
+  categories: string[];
   ruleIds: string[];
 }
 
 // Keep diagnostics aligned with the policy action used by shouldHide.
 function describeDecision(result: Classification): Decision {
   const policy = decidePolicy(result, settings);
-  return { action: policy.action, reason: policy.reason, category: policy.categories[0], ruleIds: policy.ruleIds };
+  return {
+    action: policy.action,
+    reason: policy.reason,
+    category: policy.categories[0],
+    categories: policy.categories,
+    ruleIds: policy.ruleIds
+  };
 }
 
 function categoryDecisionSummary(result: Classification): Array<Record<string, unknown>> {
@@ -791,7 +801,7 @@ function narrowTarget(element: Element): Element {
     (child): child is HTMLElement =>
       child instanceof HTMLElement &&
       CONTAINER_TAGS.has(child.tagName.toLowerCase()) &&
-      !child.matches(".tathabbut-reveal, .tathabbut-notice, .tathabbut-hidden-text") &&
+      !child.matches(".tathabbut-reveal, .tathabbut-notice, .tathabbut-feedback, .tathabbut-hidden-text") &&
       !child.matches(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR)
   );
   if (kids.length < 2) return element;
@@ -800,6 +810,59 @@ function narrowTarget(element: Element): Element {
     return text !== "" && shouldHide(classifyLocally(text), settings);
   });
   return matching.length === 1 ? matching[0] : element;
+}
+
+/**
+ * One local verdict per hidden unit: was hiding this right? The control sits
+ * beside the reveal button, stores the answer on this device only, and turns
+ * into a short confirmation so a second click cannot double-count.
+ */
+function createFeedbackControl(target: Element, decision: Decision): HTMLSpanElement {
+  const strings = t(settings.language);
+  const wrapper = document.createElement("span");
+  wrapper.className = "tathabbut-feedback";
+  wrapper.setAttribute("lang", settings.language === "ar" ? "ar" : "en");
+  wrapper.setAttribute("role", "group");
+  wrapper.setAttribute("aria-label", strings.feedbackAria);
+
+  const prompt = document.createElement("span");
+  prompt.className = "tathabbut-feedback-prompt";
+  prompt.textContent = strings.feedbackPrompt;
+  wrapper.appendChild(prompt);
+
+  const record = (verdict: Verdict): void => {
+    const hiddenText = textForUnit(target);
+    void recordFeedback({
+      text: hiddenText,
+      verdict,
+      categories: decision.categories,
+      ruleIds: decision.ruleIds,
+      threshold: settings.threshold,
+      language: settings.language
+    }).catch(() => {
+      // Storage can be unavailable; a failed verdict must never break the page.
+    });
+    const saved = document.createElement("span");
+    saved.className = "tathabbut-feedback-saved";
+    saved.textContent = strings.feedbackSaved;
+    wrapper.replaceChildren(saved);
+    debugLog("feedback", { candidateId: diagnosticCandidateId(target), verdict });
+  };
+
+  const addVerdictButton = (verdict: Verdict, label: string): void => {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "tathabbut-feedback-btn";
+    control.dataset.verdict = verdict;
+    control.textContent = label;
+    control.setAttribute("aria-label", label);
+    control.addEventListener("click", () => record(verdict), { once: true });
+    wrapper.appendChild(control);
+  };
+
+  addVerdictButton("correct", strings.feedbackCorrect);
+  addVerdictButton("wrong", strings.feedbackWrong);
+  return wrapper;
 }
 
 export function applyResult(element: Element, result: Classification, candidateId = diagnosticCandidateId(element)): void {
@@ -859,7 +922,7 @@ export function applyResult(element: Element, result: Classification, candidateI
     manualReveals.delete(target);
   }
   debugLog("hide", { candidateId, stage: "attempt", narrowed: target !== element });
-  const controlsBefore = target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice").length;
+  const controlsBefore = target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback").length;
   if (reuseExistingHidePresentation(target)) {
     if (!hiddenTarget.has(element) && !hiddenOwner.has(target)) {
       hiddenTarget.set(element, target);
@@ -867,10 +930,10 @@ export function applyResult(element: Element, result: Classification, candidateI
     }
     debugLog("hide", { candidateId, stage: "reused", controlsBefore,
       duplicateControlsRemoved: Math.max(0, controlsBefore - 2),
-      controlsAfter: target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice").length });
+      controlsAfter: target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback").length });
     return;
   }
-  const controlsAfterCleanup = target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice").length;
+  const controlsAfterCleanup = target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback").length;
   // Text-only blocks (for example a standalone <p>) need a wrapper so CSS can
   // blur their text without blurring the reveal control or hiding sibling content.
   try {
@@ -917,6 +980,7 @@ export function applyResult(element: Element, result: Classification, candidateI
     button.addEventListener("click", () => revealFromButton(element, target), { once: true });
     target.prepend(button);
     target.prepend(notice);
+    button.insertAdjacentElement("afterend", createFeedbackControl(target, decision));
   } catch {
     // A page re-render can make the selected target temporarily unwritable.
     // Restore any partial presentation so a failed hide never leaves a
@@ -960,7 +1024,7 @@ export function applyResult(element: Element, result: Classification, candidateI
   });
   debugLog("hide", { candidateId, stage: "success", narrowed: target !== element,
     controlsBefore, duplicateControlsRemoved: Math.max(0, controlsBefore - controlsAfterCleanup), controlsAfterCleanup,
-    controlsAfter: target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice").length });
+    controlsAfter: target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback").length });
   reportProgress();
 }
 
