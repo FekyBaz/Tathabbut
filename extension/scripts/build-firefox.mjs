@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const extensionRoot = process.cwd();
 const distDir = resolve(extensionRoot, "dist");
@@ -48,7 +49,13 @@ export function verifyFirefoxManifest(manifest) {
   return errors;
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, "/")}`) {
+// Run the build only when this file is executed directly (npm run build:firefox).
+// The previous template comparison produced "file:////abs/path" on POSIX, which
+// never equals import.meta.url, so the build silently did nothing there.
+const isDirectRun = process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectRun) {
   if (!existsSync(distDir)) {
     throw new Error("dist/ does not exist; run npm run build first.");
   }
