@@ -34,7 +34,13 @@ def _normalize_for_rules(text: str) -> str:
     text = text[:4000].strip()
     text = re.sub(r"[\u064b-\u065f\u0670\u0640]", "", text)
     text = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]", "", text)
+    # Social feeds mix straight and typographic apostrophes ("you’re"), while the
+    # shared English vocabulary is written with the straight form.
+    text = re.sub(r"[\u2018\u2019\u02bc`´]", "'", text)
     text = re.sub(r"[أإآٱ]", "ا", text)
+    # Collapse stretches of 3+ identical letters (idiooot), matching the local
+    # engine's reviewed normalization; ordinary doubled letters stay intact.
+    text = re.sub(r"([^\W\d_])\1{2,}", r"\1", text)
     return re.sub(r"ى", "ي", re.sub(r"\s+", " ", text))
 
 
