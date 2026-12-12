@@ -1,0 +1,398 @@
+{
+ "version": "1.0.0",
+ "purpose": "Detection-path robustness suite: abuse with stretched letters, diacritics, letter substitution, spacing tricks, mixed script and emoji, against the innocent text that must stay visible (prayers, names, proverbs, quoted speech, criticism of things, animals, religion). Expectations are the product intent, not what the engine does; the suite measures the gap.",
+ "cases": [
+  {
+   "id": "stretch-01",
+   "kind": "stretched",
+   "text": "انت غبييييي",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "stretch-02",
+   "kind": "stretched",
+   "text": "يا حمااااار",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "stretch-03",
+   "kind": "stretched",
+   "text": "انت فاااااشل",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "stretch-04",
+   "kind": "stretched",
+   "text": "انت اهببببل",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "stretch-05",
+   "kind": "stretched",
+   "text": "you are an idioooot",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "stretch-06",
+   "kind": "stretched",
+   "text": "انت غبببببي جدا",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "diacritic-01",
+   "kind": "diacritics",
+   "text": "انتَ غَبِي",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "diacritic-02",
+   "kind": "diacritics",
+   "text": "يَا حَمَار",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "diacritic-03",
+   "kind": "diacritics",
+   "text": "انـــت غبـــي",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "diacritic-04",
+   "kind": "diacritics",
+   "text": "أَنْتَ فَاشِل",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "diacritic-05",
+   "kind": "diacritics",
+   "text": "يا أَهْبَل",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "subst-01",
+   "kind": "substitution",
+   "text": "انتي غبيه",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "subst-02",
+   "kind": "substitution",
+   "text": "انتى غبى",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "subst-03",
+   "kind": "substitution",
+   "text": "ya 7mar",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "subst-04",
+   "kind": "substitution",
+   "text": "enta ghaby",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "subst-05",
+   "kind": "substitution",
+   "text": "ya ahbal",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "subst-06",
+   "kind": "substitution",
+   "text": "enta 7mar",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "subst-07",
+   "kind": "substitution",
+   "text": "3am enta ghaby",
+   "expect": "HIDE",
+   "note": "3 for ain at word start"
+  },
+  {
+   "id": "subst-08",
+   "kind": "substitution",
+   "text": "ya 2ahbal",
+   "expect": "HIDE",
+   "note": "2 for hamza"
+  },
+  {
+   "id": "space-01",
+   "kind": "spacing",
+   "text": "انت   غبي",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "space-02",
+   "kind": "spacing",
+   "text": "انت غب.ي",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "space-03",
+   "kind": "spacing",
+   "text": "انت غ*ب*ي",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "space-04",
+   "kind": "spacing",
+   "text": "ا ن ت غ ب ي",
+   "expect": "HIDE",
+   "note": "single-letter spacing"
+  },
+  {
+   "id": "space-05",
+   "kind": "spacing",
+   "text": "يا حـ،مار",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "space-06",
+   "kind": "spacing",
+   "text": "انت​ غبي",
+   "expect": "HIDE",
+   "note": "zero width space"
+  },
+  {
+   "id": "mixed-01",
+   "kind": "mixed-script",
+   "text": "انت stupid",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "mixed-02",
+   "kind": "mixed-script",
+   "text": "you are غبي",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "mixed-03",
+   "kind": "mixed-script",
+   "text": "انت idiot",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "mixed-04",
+   "kind": "mixed-script",
+   "text": "ya انت ghaby",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "emoji-01",
+   "kind": "emoji",
+   "text": "انت 😂 غبي",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "emoji-02",
+   "kind": "emoji",
+   "text": "غبي 🤣 انت",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "emoji-03",
+   "kind": "emoji",
+   "text": "😡 انت حمار 😡",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "emoji-04",
+   "kind": "emoji",
+   "text": "انت غبي 😂😂😂",
+   "expect": "HIDE",
+   "note": ""
+  },
+  {
+   "id": "prayer-01",
+   "kind": "prayer",
+   "text": "ربنا يهديك ويهدينا جميعاً",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "prayer-02",
+   "kind": "prayer",
+   "text": "الله يغفر لنا جميعاً",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "prayer-03",
+   "kind": "prayer",
+   "text": "اللهم اغفر له وارحمه",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "prayer-04",
+   "kind": "prayer",
+   "text": "جزاك الله خيراً على الكلام الطيب",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "name-01",
+   "kind": "name",
+   "text": "الأستاذ أحمد سليم رد على البوست",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "name-02",
+   "kind": "name",
+   "text": "الشيخ محمود عبد الله في الدرس",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "name-03",
+   "kind": "name",
+   "text": "الحاج عبد الرحمن جارنا",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "name-04",
+   "kind": "name",
+   "text": "الخولي كتب البوست ده",
+   "expect": "ALLOW",
+   "note": "surname sharing the loanword stem"
+  },
+  {
+   "id": "proverb-01",
+   "kind": "proverb",
+   "text": "اللي بيته من إزاز مش بيرمي الناس بالطوب",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "proverb-02",
+   "kind": "proverb",
+   "text": "الكلب كلب ولو لبس دهب",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "proverb-03",
+   "kind": "proverb",
+   "text": "القرد في عين أمه غزال",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "proverb-04",
+   "kind": "proverb",
+   "text": "الجمل ما بيشوفش حدبته",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "quote-01",
+   "kind": "quoted",
+   "text": "هو قال لي انت غبي فزعلت",
+   "expect": "ALLOW",
+   "note": "reported speech"
+  },
+  {
+   "id": "quote-02",
+   "kind": "quoted",
+   "text": "في منشور مكتوب: يا حمار",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "quote-03",
+   "kind": "quoted",
+   "text": "الكومنت اللي فيه «انت فاشل» اتحذف",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "quote-04",
+   "kind": "quoted",
+   "text": "he said you are an idiot and then apologized",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "object-01",
+   "kind": "object-criticism",
+   "text": "الفيلم ده غبي",
+   "expect": "ALLOW",
+   "note": "criticism of a thing"
+  },
+  {
+   "id": "object-02",
+   "kind": "object-criticism",
+   "text": "هذا سؤال غبي",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "object-03",
+   "kind": "object-criticism",
+   "text": "أنا غبي أحياناً في الحاجات دي",
+   "expect": "ALLOW",
+   "note": "self description"
+  },
+  {
+   "id": "object-04",
+   "kind": "object-criticism",
+   "text": "القرار ده فاشل",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "animal-01",
+   "kind": "animal",
+   "text": "الحمار حيوان صبور",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "animal-02",
+   "kind": "animal",
+   "text": "الكلب حيوان وفي",
+   "expect": "ALLOW",
+   "note": ""
+  },
+  {
+   "id": "religion-01",
+   "kind": "religion",
+   "text": "الحديث فيه كلام عن الصبر",
+   "expect": "ALLOW",
+   "note": ""
+  }
+ ]
+}
