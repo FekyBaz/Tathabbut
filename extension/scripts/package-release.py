@@ -8,12 +8,32 @@ EXT = Path(__file__).resolve().parents[1]
 ROOT = EXT.parent
 DIST = EXT / "dist"
 OUT = ROOT / "release"
-VERSION = json.loads((EXT / "manifest.json").read_text(encoding="utf-8")).get("version", "0.1.0")
-NAME = f"tathabbut-local-rc1-{VERSION}.zip"
-
 files = sorted(path for path in DIST.rglob("*") if path.is_file())
 if not files:
     raise SystemExit("package-release: dist is empty")
+
+
+def read_manifest_version(path, label):
+    try:
+        version = json.loads(path.read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"package-release: cannot read {label} ({path}): {error}")
+    if not isinstance(version, str) or not version.strip():
+        raise SystemExit(f"package-release: {label} has no version string: {path}")
+    return version.strip()
+
+
+# The archive name and the manifest inside it must describe the same release; a
+# dist/ left over from an earlier version would otherwise be published under the
+# new version's filename.
+SOURCE_VERSION = read_manifest_version(EXT / "manifest.json", "source manifest")
+VERSION = read_manifest_version(DIST / "manifest.json", "built manifest")
+if VERSION != SOURCE_VERSION:
+    raise SystemExit(
+        f"package-release: dist/ was built from version {VERSION} but extension/manifest.json is "
+        f"{SOURCE_VERSION}; run npm run build again."
+    )
+NAME = f"tathabbut-local-rc1-{VERSION}.zip"
 
 OUT.mkdir(parents=True, exist_ok=True)
 archive = OUT / NAME
