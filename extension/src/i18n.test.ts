@@ -71,3 +71,20 @@ describe("pickLanguage", () => {
     }
   });
 });
+
+describe("verdict privacy copy", () => {
+  it("says in both languages that the hidden text itself is stored and may hold personal information", () => {
+    const ar = t("ar");
+    const en = t("en");
+    // The disclosure must name the text itself, not only the absence of metadata.
+    expect(ar.feedbackHint).toContain("النص");
+    expect(en.feedbackHint.toLowerCase()).toContain("text");
+    expect(ar.feedbackExportWarning).toContain("نص");
+    expect(en.feedbackExportWarning.toLowerCase()).toContain("text");
+    // Both languages must carry the failure wording, so a failed write is never silent.
+    expect(ar.feedbackFailed.length).toBeGreaterThan(0);
+    expect(en.feedbackFailed.length).toBeGreaterThan(0);
+    expect(ar.feedbackFailed).not.toBe(ar.feedbackSaved);
+    expect(en.feedbackFailed).not.toBe(en.feedbackSaved);
+  });
+});

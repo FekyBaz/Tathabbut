@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, classifyLocally, shouldHide, type UserSettings } from "./policy";
 import { DEBUG_FLAG_KEY, STATUS_KEY } from "./diagnostics";
+import { FEEDBACK_KEY, type FeedbackEntry } from "./feedback";
 
 const SETTINGS_KEY = "tathabbutSettings";
 const DEBUG_KEY = "tathabbutDebug";
@@ -39,6 +40,7 @@ function fixture(): string {
 let storedSettings: unknown;
 let storedDebug: unknown;
 let localSets: Array<Record<string, unknown>>;
+let localSetFails: boolean;
 let changeListeners: Array<(changes: Record<string, unknown>, area: string) => void>;
 
 function installChromeStub(): void {
@@ -50,6 +52,7 @@ function installChromeStub(): void {
     })
   };
   localSets = [];
+  localSetFails = false;
   const local = {
     get: vi.fn(async (keys: unknown) => {
       const names = typeof keys === "string" ? [keys] : (keys as string[]);
@@ -60,6 +63,7 @@ function installChromeStub(): void {
       return out;
     }),
     set: vi.fn(async (items: Record<string, unknown>) => {
+      if (localSetFails) throw new Error("storage write rejected");
       localSets.push(items);
     })
   };
@@ -1679,9 +1683,12 @@ describe("structured pipeline diagnostics", () => {
       const reuse = seen.filter((args) => args[0] === "[Tathabbut debug] hide")
         .map((args) => args[1] as Record<string, unknown>)
         .find((details) => details.stage === "reused");
-      expect(reuse).toMatchObject({ stage: "reused", controlsBefore: 4, duplicateControlsRemoved: 2, controlsAfter: 2 });
+      // Each hidden unit now carries three controls: notice, reveal and the
+      // local verdict control. The two stale controls are the duplicates.
+      expect(reuse).toMatchObject({ stage: "reused", controlsBefore: 5, duplicateControlsRemoved: 3, controlsAfter: 3 });
       expect(comment.querySelectorAll(":scope > .tathabbut-reveal")).toHaveLength(1);
       expect(comment.querySelectorAll(":scope > .tathabbut-notice")).toHaveLength(1);
+      expect(comment.querySelectorAll(":scope > .tathabbut-feedback")).toHaveLength(1);
       expect(JSON.stringify(seen)).not.toContain("stale");
     } finally {
       restore();
@@ -2205,5 +2212,98 @@ describe("foundation audit: extraction, identity, mutations, and ambiguity", () 
     expect(isHidden(byId("audit-ambiguous-child"))).toBe(false);
     expect(document.querySelectorAll(".tathabbut-hidden").length).toBe(0);
     expect(document.querySelectorAll(".tathabbut-reveal, .tathabbut-notice").length).toBe(0);
+  });
+});
+
+describe("local verdict control on a hidden unit", () => {
+  it("records the hidden text and the rules that fired, without the control labels", async () => {
+    document.body.innerHTML = '<div role="comment" id="verdict-comment"><span>انت غبي</span></div>';
+    await loadContentModule();
+    const comment = byId("verdict-comment");
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
+
+    const control = comment.querySelector<HTMLElement>(".tathabbut-feedback");
+    expect(control).not.toBeNull();
+    const buttons = control!.querySelectorAll("button");
+    expect(buttons).toHaveLength(2);
+
+    buttons[1].click();
+    await settle();
+
+    const written = localSets
+      .map((items) => items[FEEDBACK_KEY])
+      .filter((value): value is FeedbackEntry[] => Array.isArray(value))
+      .pop();
+    expect(written).toHaveLength(1);
+    expect(written![0].verdict).toBe("wrong");
+    expect(written![0].action).toBe("HIDE");
+    expect(written![0].text).toBe("انت غبي");
+    expect(written![0].ruleIds.length).toBeGreaterThan(0);
+    expect(written![0].threshold).toBe(DEFAULT_SETTINGS.threshold);
+
+    // The control confirms and cannot record a second verdict.
+    expect(control!.textContent).toContain("اتسجّل");
+    expect(control!.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it("keeps the reveal button working after a verdict", async () => {
+    document.body.innerHTML = '<div role="comment" id="verdict-reveal"><span>انت غبي</span></div>';
+    const mod = await loadContentModule();
+    const comment = byId("verdict-reveal");
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
+    comment.querySelector<HTMLButtonElement>(".tathabbut-feedback button")!.click();
+    await settle();
+    comment.querySelector<HTMLButtonElement>(".tathabbut-reveal")!.click();
+    await settle();
+    expect(comment.textContent).toContain("انت غبي");
+    expect(mod).toBeTruthy();
+  });
+});
+
+describe("verdict control when the storage write fails", () => {
+  it("says it was not stored, keeps the control usable, and records nothing", async () => {
+    document.body.innerHTML = '<div role="comment" id="verdict-fail"><span>انت غبي</span></div>';
+    await loadContentModule();
+    const comment = byId("verdict-fail");
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
+    const control = comment.querySelector<HTMLElement>(".tathabbut-feedback")!;
+    localSetFails = true;
+
+    control.querySelectorAll<HTMLButtonElement>("button")[0].click();
+    await settle();
+
+    expect(control.textContent).toContain("متحفظش");
+    expect(control.textContent).not.toContain("اتسجّل");
+    const buttons = control.querySelectorAll<HTMLButtonElement>(".tathabbut-feedback-btn");
+    expect(buttons).toHaveLength(2);
+    expect(Array.from(buttons).every((button) => button.disabled === false)).toBe(true);
+    const written = localSets.map((items) => items[FEEDBACK_KEY]).filter(Boolean);
+    expect(written).toHaveLength(0);
+  });
+
+  it("saves on a retry once storage works again", async () => {
+    document.body.innerHTML = '<div role="comment" id="verdict-retry"><span>انت غبي</span></div>';
+    await loadContentModule();
+    const comment = byId("verdict-retry");
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
+    const control = comment.querySelector<HTMLElement>(".tathabbut-feedback")!;
+
+    localSetFails = true;
+    control.querySelectorAll<HTMLButtonElement>("button")[0].click();
+    await settle();
+    expect(control.textContent).toContain("متحفظش");
+
+    localSetFails = false;
+    control.querySelectorAll<HTMLButtonElement>("button")[1].click();
+    await settle();
+
+    expect(control.textContent).toContain("اتسجّل");
+    expect(control.querySelectorAll("button")).toHaveLength(0);
+    const written = localSets
+      .map((items) => items[FEEDBACK_KEY])
+      .filter((value): value is FeedbackEntry[] => Array.isArray(value))
+      .pop();
+    expect(written).toHaveLength(1);
+    expect(written![0].verdict).toBe("wrong");
   });
 });

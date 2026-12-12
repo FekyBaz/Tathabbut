@@ -1,6 +1,7 @@
 import { CATEGORIES, DEFAULT_SETTINGS, type Category, type UserSettings } from "./policy";
 import { DEBUG_FLAG_KEY, STATUS_KEY, statusViewModel, type ContentStatus } from "./diagnostics";
 import { pickLanguage, t, type Language, type LocaleStrings } from "./i18n";
+import { clearFeedback, downloadFeedback, readFeedback } from "./feedback";
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -115,6 +116,30 @@ function renderTexts(): void {
   byId("dt-source").textContent = strings.rowSource;
   byId("tabNote").textContent = strings.tabNote;
   byId("refreshStatus").textContent = strings.refreshButton;
+  byId("feedbackLegend").textContent = strings.feedbackLegend;
+  byId("feedbackHint").textContent = strings.feedbackHint;
+  byId("feedbackExport").textContent = strings.feedbackExport;
+  byId("feedbackExportWarning").textContent = strings.feedbackExportWarning;
+  byId("feedbackClear").textContent = strings.feedbackClear;
+  reflectFeedbackCount();
+}
+
+let feedbackCount = 0;
+
+function reflectFeedbackCount(): void {
+  const label = strings.feedbackCountLabel;
+  byId("feedbackCount").textContent = feedbackCount === 0
+    ? strings.feedbackEmpty
+    : label + ": " + feedbackCount;
+}
+
+async function loadFeedbackCount(): Promise<void> {
+  try {
+    feedbackCount = (await readFeedback()).length;
+    reflectFeedbackCount();
+  } catch {
+    byId("feedbackCount").textContent = strings.feedbackStorageFailed;
+  }
 }
 
 function sensitivityToThreshold(sensitivityPercent: number): number {
@@ -249,4 +274,32 @@ byId<HTMLButtonElement>("save").addEventListener("click", async () => {
     status.textContent = strings.statusSaveFailed;
   }
 });
+byId<HTMLButtonElement>("feedbackExport").addEventListener("click", async () => {
+  try {
+    const entries = await readFeedback();
+    feedbackCount = entries.length;
+    reflectFeedbackCount();
+    if (entries.length === 0) {
+      status.textContent = strings.feedbackEmpty;
+      return;
+    }
+    downloadFeedback(entries);
+    status.textContent = strings.feedbackExported;
+  } catch {
+    status.textContent = strings.feedbackStorageFailed;
+  }
+});
+
+byId<HTMLButtonElement>("feedbackClear").addEventListener("click", async () => {
+  try {
+    await clearFeedback();
+    feedbackCount = 0;
+    reflectFeedbackCount();
+    status.textContent = strings.feedbackCleared;
+  } catch {
+    status.textContent = strings.feedbackStorageFailed;
+  }
+});
+
 void load();
+void loadFeedbackCount();
