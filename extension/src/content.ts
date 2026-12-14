@@ -4,6 +4,7 @@ import { pickLanguage, t } from "./i18n";
 import { BoundedTaskQueue, fingerprintText, normalizeText } from "./text-engine";
 import { isValidUuid, nextAjrItem, prefetchAjrPool } from "./ajr";
 import { recordFeedback, type Verdict } from "./feedback";
+import { DEFAULT_AXIS_SETTINGS, classifyAxis, decideAxisPolicy } from "./vulgarity-axis";
 
 const ARTICLE_SELECTOR = '[role="article"]';
 // Semantic fallback units cover common web comments and standalone text blocks
@@ -139,6 +140,9 @@ interface RunStats {
   skippedEmpty: number;
   skippedDisabled: number;
   skippedQueueFull: number;
+  /** Second-axis reviews; review-only, never hidden. */
+  axisReviews: number;
+  axisLabels: string;
   lastReason: string;
 }
 
@@ -157,6 +161,8 @@ const stats: RunStats = {
   skippedEmpty: 0,
   skippedDisabled: 0,
   skippedQueueFull: 0,
+  axisReviews: 0,
+  axisLabels: "",
   lastReason: "starting"
 };
 
@@ -183,6 +189,8 @@ function currentStatus(): ContentStatus {
     skippedEmpty: stats.skippedEmpty,
     skippedDisabled: stats.skippedDisabled,
     skippedQueueFull: stats.skippedQueueFull,
+    axisReviews: stats.axisReviews,
+    axisLabels: stats.axisLabels,
     lastReason: stats.lastReason,
     origin: window.location.hostname,
     updatedAt: Date.now()
@@ -887,6 +895,32 @@ function createFeedbackControl(target: Element, decision: Decision): HTMLSpanEle
   return wrapper;
 }
 
+/**
+ * Second axis (vulgarity / mockery): review-only by contract.
+ *
+ * It never touches the DOM and never hides anything: `hideEnabled` is pinned
+ * to false here regardless of what is stored, and it only runs on units the
+ * abuse rules already left visible. What it adds is evidence - how often the
+ * axis would have flagged a visible comment, and which labels fired - kept in
+ * the device-local status snapshot the popup shows.
+ */
+function reviewAxis(result: Classification, text: string): void {
+  if (disposed) return;
+  if (settings.axisEnabled === false) return;
+  if (describeDecision(result).action === "HIDE") return;
+  const decision = decideAxisPolicy(classifyAxis(text), {
+    ...DEFAULT_AXIS_SETTINGS,
+    hideEnabled: false
+  });
+  if (decision.action === "ALLOW") return;
+  stats.axisReviews += 1;
+  stats.axisLabels = decision.labels.join(",");
+  // Forced: a review usually lands in the same burst as the abuse decision
+  // that preceded it, and the throttled write would drop it. Reviews are rare
+  // (one per comment that fires a lexicon entry), so the extra write is cheap.
+  void persistStatus(true);
+}
+
 export function applyResult(element: Element, result: Classification, candidateId = diagnosticCandidateId(element)): void {
   if (disposed) {
     lifecycleGuard("applyResult");
@@ -1148,6 +1182,7 @@ export function evaluate(element: Element, trigger: "scan" | "mutation" = "scan"
     }
     stats.classified += 1;
     applyResult(element, result, candidateId);
+    reviewAxis(result, text);
   });
 
   // If the bounded queue is saturated, allow a later DOM change or settings update to retry.
@@ -1241,7 +1276,8 @@ async function loadSettings(): Promise<void> {
           ? candidate.threshold : DEFAULT_SETTINGS.threshold,
         language: pickLanguage(candidate.language),
         replaceWithAjr: typeof candidate.replaceWithAjr === "boolean" ? candidate.replaceWithAjr : DEFAULT_SETTINGS.replaceWithAjr,
-        ajrContributeViews: typeof candidate.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews
+        ajrContributeViews: typeof candidate.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews,
+        axisEnabled: typeof candidate.axisEnabled === "boolean" ? candidate.axisEnabled : DEFAULT_SETTINGS.axisEnabled
       };
       if (settings.replaceWithAjr) {
         void prefetchAjrPool();

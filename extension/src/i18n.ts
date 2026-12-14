@@ -17,6 +17,7 @@ export interface LocaleStrings {
   enableFiltering: string;
   replaceWithAjrLabel: string;
   ajrContributeViewsLabel: string;
+  axisEnabledLabel: string;
   categoriesLegend: string;
   categoryHarassment: string;
   categoryHate: string;
@@ -38,6 +39,7 @@ export interface LocaleStrings {
   rowCounts: string;
   rowReason: string;
   rowSkips: string;
+  rowAxis: string;
   rowUpdated: string;
   rowSource: string;
   statusLoadFailed: string;
@@ -78,6 +80,7 @@ const en: LocaleStrings = {
   enableFiltering: "Enable filtering",
   replaceWithAjrLabel: "Replace hidden content with a reminder from Ajr Layanqate3",
   ajrContributeViewsLabel: "Contribute to Ajr Layanqate3 view counter (sends anonymous aggregate counts every 30 minutes only, with no text, links, or personal IDs)",
+  axisEnabledLabel: "Count vulgar and mocking comments (review only — nothing is hidden by this)",
   categoriesLegend: "Filter categories",
   categoryHarassment: "Personal insults / harassment",
   categoryHate: "Hateful or dehumanizing attacks",
@@ -99,6 +102,7 @@ const en: LocaleStrings = {
   rowCounts: "Evaluated / classified / hidden / skipped",
   rowReason: "Last outcome",
   rowSkips: "Skipped by cause",
+  rowAxis: "Vulgar/mocking review",
   rowUpdated: "Status updated",
   rowSource: "Reported from",
   statusLoadFailed: "Could not load settings; defaults are active.",
@@ -139,6 +143,7 @@ const ar: LocaleStrings = {
   enableFiltering: "تفعيل الحجب التلقائي",
   replaceWithAjrLabel: "استبدال المحتوى المخفي بذكر من أجر لا ينقطع",
   ajrContributeViewsLabel: "المساهمة في عدّاد ظهورات أجر لا ينقطع (يرسل أرقاماً مجمّعة مجهولة كل 30 دقيقة فقط، دون أي نصوص أو روابط أو معرّفات شخصية)",
+  axisEnabledLabel: "عدّ التعليقات السوقية والمستفزّة (مراجعة فقط — لا يُخفى بها شيء)",
   categoriesLegend: "أنواع المحتوى المحجوب",
   categoryHarassment: "الشتائم والإهانات الشخصية",
   categoryHate: "خطاب الكراهية والعنصرية",
@@ -160,6 +165,7 @@ const ar: LocaleStrings = {
   rowCounts: "تم التقييم / التصنيف / الإخفاء / التجاوز",
   rowReason: "آخر نتيجة",
   rowSkips: "المتجاوَز حسب السبب",
+  rowAxis: "مراجعة السوقية والاستفزاز",
   rowUpdated: "آخر تحديث للحالة",
   rowSource: "مصدر التقرير",
   statusLoadFailed: "تعذر تحميل الإعدادات؛ الإعدادات الافتراضية نشطة.",

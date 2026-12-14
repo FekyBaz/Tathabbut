@@ -191,6 +191,7 @@ describe("popup save flow", () => {
         enabled: true,
         replaceWithAjr: false,
         ajrContributeViews: false,
+        axisEnabled: true,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.71,
         language: "en"
@@ -211,11 +212,24 @@ describe("popup save flow", () => {
         enabled: true,
         replaceWithAjr: false,
         ajrContributeViews: false,
+        axisEnabled: true,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.85,
         language: "ar"
       }
     });
+  });
+
+  it("defaults the second axis on and persists it when switched off", async () => {
+    await loadPopupModule();
+    const axis = document.getElementById("axisEnabled") as HTMLInputElement;
+    expect(axis).not.toBeNull();
+    expect(axis.checked).toBe(true);
+    axis.checked = false;
+    (document.getElementById("save") as HTMLButtonElement).click();
+    await settle(150);
+    const saved = mocks().set.mock.calls.at(-1)?.[0] as { tathabbutSettings: { axisEnabled: boolean } };
+    expect(saved.tathabbutSettings.axisEnabled).toBe(false);
   });
 
   it("keeps the hidden hate category in storage when saving", async () => {
@@ -236,6 +250,7 @@ describe("popup save flow", () => {
       enabled: true,
       replaceWithAjr: false,
       ajrContributeViews: false,
+      axisEnabled: true,
       enabledCategories: ["harassment", "hate", "threats", "spam"],
       threshold: 0.85,
       language: "en"

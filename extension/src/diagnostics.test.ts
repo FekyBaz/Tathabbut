@@ -33,6 +33,26 @@ function sampleStatus(overrides: Partial<ContentStatus> = {}): ContentStatus {
 }
 
 describe("diagnostics helpers", () => {
+  it("reports the second axis as review-only, with its labels and no hidden count", () => {
+    const quiet = statusViewModel({ snapshot: sampleStatus(), storageError: false }, "en", 2000);
+    expect(quiet.axis).toContain("review only");
+    expect(quiet.axis).toContain("nothing hidden");
+    const firing = statusViewModel(
+      { snapshot: sampleStatus({ axisReviews: 2, axisLabels: "vulgar,mockery" }), storageError: false },
+      "en",
+      2000
+    );
+    expect(firing.axis).toBe("2 (vulgar,mockery) — review only, nothing hidden");
+    const arabic = statusViewModel(
+      { snapshot: sampleStatus({ axisReviews: 1, axisLabels: "vulgar" }), storageError: false },
+      "ar",
+      2000
+    );
+    expect(arabic.axis).toContain("1 (vulgar)");
+    expect(arabic.axis).toContain("بلا إخفاء");
+  });
+
+
   it("uses stable storage keys", () => {
     expect(DEBUG_FLAG_KEY).toBe("tathabbutDebug");
     expect(STATUS_KEY).toBe("tathabbutStatus");

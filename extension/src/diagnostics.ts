@@ -20,6 +20,10 @@ export interface ContentStatus {
   skippedEmpty: number;
   skippedDisabled: number;
   skippedQueueFull: number;
+  /** Second-axis (vulgarity/mockery) review count; review-only, never hidden. */
+  axisReviews?: number;
+  /** Axis labels that fired, comma-separated (e.g. "vulgar,mockery"). */
+  axisLabels?: string;
   lastReason: string;
   /** Hostname only (e.g. www.facebook.com). Never paths or profile names. */
   origin: string;
@@ -111,9 +115,27 @@ export interface StatusView {
   updated: string;
   source: string;
   skips: string;
+  axis: string;
 }
 
 const DASH = "—";
+
+/**
+ * Second-axis review count for the panel. Review-only: this number is
+ * evidence about what the axis would have flagged, never a hidden count.
+ */
+function axisText(snapshot: ContentStatus, lang: Language): string {
+  const reviews = snapshot.axisReviews ?? 0;
+  const labels = (snapshot.axisLabels ?? "").trim();
+  if (lang === "ar") {
+    return reviews === 0
+      ? "لا شيء (مراجعة فقط، لا إخفاء)"
+      : reviews + (labels ? " (" + labels + ")" : "") + " — مراجعة فقط، بلا إخفاء";
+  }
+  return reviews === 0
+    ? "none (review only, nothing hidden)"
+    : reviews + (labels ? " (" + labels + ")" : "") + " — review only, nothing hidden";
+}
 
 /**
  * Pure presentation mapping for the popup panel, so the "what does the
@@ -138,7 +160,8 @@ export function statusViewModel(
       reason: DASH,
       updated: DASH,
       source: DASH,
-      skips: DASH
+      skips: DASH,
+      axis: DASH
     };
   }
   const snapshot = input.snapshot;
@@ -153,7 +176,8 @@ export function statusViewModel(
       reason: DASH,
       updated: DASH,
       source: DASH,
-      skips: DASH
+      skips: DASH,
+      axis: DASH
     };
   }
   const known: Omit<StatusView, "started" | "settings"> = {
@@ -172,6 +196,7 @@ export function statusViewModel(
         snapshot.skippedDisabled + " disabled · " +
         snapshot.skippedQueueFull + " queue-full · " +
         (snapshot.hideFailed ?? 0) + " hide-failed",
+    axis: axisText(snapshot, lang),
     updated: formatStatusAge(snapshot.updatedAt, lang, now),
     source: snapshot.origin || (lang === "ar" ? "موقع غير معروف" : "unknown site")
   };
