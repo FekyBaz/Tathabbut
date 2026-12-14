@@ -548,6 +548,38 @@ describe("content lifecycle on feed fixtures", () => {
     expect(JSON.stringify(snapshots)).not.toContain("You are a loser");
   });
 
+  it("counts a second-axis review and hides nothing for it", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div data-testid="comment" id="axis-comment"><span>بضانيانوس</span></div></div>';
+    await loadContentModule();
+    const comment = byId("axis-comment");
+    await vi.waitFor(() => {
+      const snapshots = localSets
+        .map((items) => items[STATUS_KEY])
+        .filter((value): value is Record<string, unknown> => !!value && typeof value === "object");
+      const latest = snapshots[snapshots.length - 1] as unknown as { axisReviews?: number };
+      expect(latest?.axisReviews).toBe(1);
+    });
+    // Review-only: the axis records evidence and never changes the page.
+    expect(isHidden(comment)).toBe(false);
+    expect(comment.textContent).toContain("بضانيانوس");
+    expect(revealButtons(comment)).toBe(0);
+  });
+
+  it("stops counting second-axis reviews when the axis is switched off", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories], axisEnabled: false };
+    document.body.innerHTML =
+      '<div id="feed"><div data-testid="comment" id="axis-off"><span>بضانيانوس</span></div></div>';
+    await loadContentModule();
+    await settle();
+    const snapshots = localSets
+      .map((items) => items[STATUS_KEY])
+      .filter((value): value is Record<string, unknown> => !!value && typeof value === "object");
+    const latest = snapshots[snapshots.length - 1] as unknown as { axisReviews?: number };
+    expect(latest?.axisReviews).toBe(0);
+    expect(isHidden(byId("axis-off"))).toBe(false);
+  });
+
   it("reports zero discovered articles on an empty feed", async () => {
     document.body.innerHTML = "";
     await loadContentModule();

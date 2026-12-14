@@ -43,6 +43,12 @@ export interface UserSettings {
   language: Language;
   replaceWithAjr?: boolean;
   ajrContributeViews?: boolean;
+  /**
+   * Second axis (vulgarity / mockery) review. When on, matching comments are
+   * counted and surfaced in the popup but never hidden: hiding is opt-in and
+   * not exposed by the popup.
+   */
+  axisEnabled?: boolean;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -51,7 +57,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   threshold: 0.85,
   language: DEFAULT_LANGUAGE,
   replaceWithAjr: false,
-  ajrContributeViews: false
+  ajrContributeViews: false,
+  axisEnabled: true
 };
 
 // This preserves the legacy score/threshold API. Local constants are rule
@@ -127,7 +134,10 @@ const QUOTE_META_CUE = new RegExp(
   "\\b(?:word|term|phrase|slur|insult|quote|quoted|example|discussion|article|comment|post|message|text|language" +
   "|said|says|told|tells|called|calls|wrote|writes|posted|posts|reported|removed|deleted|moderated" +
   "|unacceptable|offensive|abusive)\\b" +
-  `|${WORD_START}(?:قال|قالت|كتب|كلمة|شتيمة|اهانة|مقال|منشور|تعليق|لغة|حذف|ازال)${WORD_END}`,
+  // Passive removal forms count as moderation meta language too: a comment
+  // that "was deleted" is being described, so a quote inside it is reported
+  // speech, not authored abuse.
+  `|${WORD_START}(?:قال|قالت|كتب|كلمة|شتيمة|اهانة|مقال|منشور|تعليق|لغة|حذف|ازال|اتحذف|اتحذفت|اتحذفوا|اتشال|اتشالت|اتمسح|اتمسحت)${WORD_END}`,
   "iu"
 );
 

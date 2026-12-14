@@ -21,6 +21,7 @@ function applyDocumentLanguage(): void {
 const enabled = byId<HTMLInputElement>("enabled");
 const replaceWithAjr = byId<HTMLInputElement>("replaceWithAjr");
 const ajrContributeViews = byId<HTMLInputElement>("ajrContributeViews");
+const axisEnabled = byId<HTMLInputElement>("axisEnabled");
 const threshold = byId<HTMLInputElement>("threshold");
 const thresholdValue = byId<HTMLElement>("thresholdValue");
 const status = byId<HTMLElement>("status");
@@ -34,6 +35,7 @@ const stReason = byId<HTMLElement>("st-reason");
 const stUpdated = byId<HTMLElement>("st-updated");
 const stSource = byId<HTMLElement>("st-source");
 const stSkips = byId<HTMLElement>("st-skips");
+const stAxis = byId<HTMLElement>("st-axis");
 
 // A category with no control in the popup (hate stays hidden until its taxonomy
 // lands) keeps whatever storage already holds. Saving must never narrow
@@ -58,6 +60,7 @@ function settingsFromStored(value: unknown): UserSettings {
     enabled: typeof candidate?.enabled === "boolean" ? candidate.enabled : DEFAULT_SETTINGS.enabled,
     replaceWithAjr: typeof candidate?.replaceWithAjr === "boolean" ? candidate.replaceWithAjr : DEFAULT_SETTINGS.replaceWithAjr,
     ajrContributeViews: typeof candidate?.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews,
+    axisEnabled: typeof candidate?.axisEnabled === "boolean" ? candidate.axisEnabled : DEFAULT_SETTINGS.axisEnabled,
     enabledCategories: Array.isArray(candidate?.enabledCategories)
       ? candidate.enabledCategories.filter((item): item is Category =>
           DEFAULT_SETTINGS.enabledCategories.includes(item as Category))
@@ -92,6 +95,7 @@ function renderTexts(): void {
   byId("enabledLabel").textContent = strings.enableFiltering;
   byId("replaceWithAjrLabel").textContent = strings.replaceWithAjrLabel;
   byId("ajrContributeViewsLabel").textContent = strings.ajrContributeViewsLabel;
+  byId("axisEnabledLabel").textContent = strings.axisEnabledLabel;
   byId("categoriesLegend").textContent = strings.categoriesLegend;
   byId("cat-harassment").textContent = strings.categoryHarassment;
   const catHate = document.getElementById("cat-hate");
@@ -112,6 +116,7 @@ function renderTexts(): void {
   byId("dt-counts").textContent = strings.rowCounts;
   byId("dt-reason").textContent = strings.rowReason;
   byId("dt-skips").textContent = strings.rowSkips;
+  byId("dt-axis").textContent = strings.rowAxis;
   byId("dt-updated").textContent = strings.rowUpdated;
   byId("dt-source").textContent = strings.rowSource;
   byId("tabNote").textContent = strings.tabNote;
@@ -179,6 +184,7 @@ function renderStatus(input: { snapshot?: ContentStatus; storageError: boolean }
   stUpdated.textContent = view.updated;
   stSource.textContent = view.source;
   stSkips.textContent = view.skips;
+  stAxis.textContent = view.axis;
 }
 
 async function loadDiagnostics(): Promise<void> {
@@ -238,6 +244,7 @@ async function load(): Promise<void> {
     enabled.checked = value.enabled;
     replaceWithAjr.checked = Boolean(value.replaceWithAjr);
     ajrContributeViews.checked = Boolean(value.ajrContributeViews);
+    axisEnabled.checked = value.axisEnabled !== false;
     threshold.value = String(thresholdToSensitivity(value.threshold));
     languageSelect.value = lang;
     document.querySelectorAll<HTMLInputElement>('input[name="category"]').forEach((input) => {
@@ -264,6 +271,7 @@ byId<HTMLButtonElement>("save").addEventListener("click", async () => {
       enabled: enabled.checked,
       replaceWithAjr: replaceWithAjr.checked,
       ajrContributeViews: ajrContributeViews.checked,
+      axisEnabled: axisEnabled.checked,
       enabledCategories: selectedCategories(stored),
       threshold: sensitivityToThreshold(Number(threshold.value)),
       language: pickLanguage(languageSelect.value)
