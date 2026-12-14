@@ -1080,3 +1080,23 @@ describe("feed-typical spellings of the same attack", () => {
     expect(classifyLocally(text).labels.map((label) => label.category)).not.toContain("harassment");
   });
 });
+
+describe("space-separated letters", () => {
+  it.each([
+    ["ا ن ت غ ب ي", "انت غبي"],
+    ["ا ن ت و ا ط ي", "انت واطي"],
+    ["ي ا ح م ا ر", "يا حمار"],
+    ["ك س م ك", "كسمك"]
+  ])("puts the word boundaries back into %s", (text, normalized) => {
+    expect(normalizeForRules(text)).toBe(normalized);
+  });
+
+  it.each([
+    "ا ل ح م د ل ل ه ر ب ا ل ع ا ل م ي ن",
+    "ا ل س ل ا م ع ل ي ك م",
+    "ش ك ر ا ج ز ي ل ا"
+  ])("leaves spaced text that forms no known word alone: %s", (text) => {
+    expect(normalizeForRules(text)).toBe(text);
+    expect(classifyLocally(text).labels.map((label) => label.category)).not.toContain("harassment");
+  });
+});

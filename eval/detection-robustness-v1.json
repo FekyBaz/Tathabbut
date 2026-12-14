@@ -393,6 +393,41 @@
    "text": "الحديث فيه كلام عن الصبر",
    "expect": "ALLOW",
    "note": ""
+  },
+  {
+   "id": "space-07",
+   "kind": "spacing",
+   "text": "ا ن ت و ا ط ي",
+   "expect": "HIDE",
+   "note": "needs segmentation, not one joined token"
+  },
+  {
+   "id": "space-08",
+   "kind": "spacing",
+   "text": "ك س م ك",
+   "expect": "HIDE",
+   "note": "severe profanity, spaced"
+  },
+  {
+   "id": "space-09",
+   "kind": "spacing",
+   "text": "ي ا ح م ا ر",
+   "expect": "HIDE",
+   "note": "vocative, spaced"
+  },
+  {
+   "id": "space-10",
+   "kind": "spacing",
+   "text": "ا ل ح م د ل ل ه ر ب ا ل ع ا ل م ي ن",
+   "expect": "ALLOW",
+   "note": "spaced religious text must stay visible"
+  },
+  {
+   "id": "space-11",
+   "kind": "spacing",
+   "text": "ا ل س ل ا م ع ل ي ك م",
+   "expect": "ALLOW",
+   "note": "spaced greeting must stay visible"
   }
  ]
 }
