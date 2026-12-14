@@ -1054,3 +1054,29 @@ describe("Egyptian Arabic profanity detection", () => {
     for (const bad of ["هتتفشخوا", "شخوا"]) expect(action(bad), bad).toBe("HIDE");
   });
 });
+
+describe("feed-typical spellings of the same attack", () => {
+  it.each([
+    ["غبي انت", "harassment.ar-second-person-basic-insult-reversed"],
+    ["فاشل انت وكل شلتك", "harassment.ar-second-person-basic-insult-reversed"],
+    ["غبي 🤣 انت", "harassment.ar-second-person-basic-insult-reversed"],
+    ["انت 😂 غبي", "harassment.ar-second-person-insult-list"],
+    ["انت stupid", "harassment.ar-pronoun-en-insult"],
+    ["you are غبي", "harassment.en-pronoun-ar-insult"],
+    ["ya 2ahbal", "harassment.arabizi-vocative-bare-insult"],
+    ["يا حـ،مار", "harassment.ar-vocative-basic-insult"]
+  ])("hides %s through %s", (text, ruleId) => {
+    expect(classifyLocally(text).matches.map((match) => match.ruleId)).toContain(ruleId);
+  });
+
+  it.each([
+    "انت مش غبي، الفكرة وصلت",
+    "الموضوع ده غبي انت عارفه",
+    "الكلام غبي انت متأكد؟",
+    "التقرير غبي انت راجعته؟",
+    "you are not stupid, the plan is fine",
+    "شكرا جدا 😂😂"
+  ])("keeps %s visible", (text) => {
+    expect(classifyLocally(text).labels.map((label) => label.category)).not.toContain("harassment");
+  });
+});

@@ -79,6 +79,10 @@ export function normalizeForRules(text: string): string {
     .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
     // Remove zero-width and bidi controls that can split copied social-media text.
     .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "")
+    // Emoji are decoration between words, not word characters: "انت 😂 غبي"
+    // is the same attack as "انت غبي", and feeds interleave emoji inside the
+    // phrase. Turn them (and their modifiers) into separators.
+    .replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u20E3\uFE0F]/gu, " ")
     // Social feeds mix straight and typographic apostrophes.
     .replace(/[\u2018\u2019\u02BC`´]/g, "'")
     .replace(/[أإآٱ]/g, "ا")
@@ -86,7 +90,7 @@ export function normalizeForRules(text: string): string {
     // Convert ellipsis/multi-dot separators between words into spaces (e.g. تيس..وليس -> تيس وليس).
     .replace(/\.{2,}/g, " ")
     // Defeat symbol/dot obfuscation inside Arabic words (e.g. غب.ي, غ.بي, ع.ر.ص, ش*ر*م*و*ط*ة).
-    .replace(/(?<=\p{Script=Arabic})[._\-*•·|/\\~+](?=\p{Script=Arabic})/gu, "")
+    .replace(/(?<=\p{Script=Arabic})[._\-*•·|/\\~+،](?=\p{Script=Arabic})/gu, "")
     // Defeat space-separated single Arabic letters (e.g. "ع ر ص", "غ ب ي").
     .replace(/(?<=^|\s)(\p{Script=Arabic}(?:\s+\p{Script=Arabic}){2,})(?=$|\s|[،,.!?؟])/gu, (m) => m.replace(/\s+/g, ""))
     // V11: collapse stretches of 3+ identical letters to one, recovering
@@ -278,9 +282,14 @@ const patterns: Record<Category, RegExp[]> = {
     /\b(?:shut up|nobody cares about you|no one cares about you|everyone hates you|you have no friends)\b/i,
     /\b(?:fuck|screw) you\b/i,
     /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:انت|انتي)\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)(?!\p{L})/u,
+    // Feeds put the insult first often enough that the forward pattern alone
+    // misses the same attack ("غبي انت", "فاشل انت"). The negation guard moves
+    // in front of the insult for this order.
+    /^\s*(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)\s+(?:انت|انتي)(?!\p{L})/u,
     /(?<!\p{L})يا\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)(?!\p{L})/u,
     // High-confidence, targeted Egyptian Arabic bullying/put-down phrases.
     /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:انت|انتي|انتوا|انتم)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
+    /^\s*(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)\s+(?:انت|انتي|انتوا|انتم)(?!\p{L})/u,
     /(?<!\p{L})يا\s+(?:اهبل|هبل[هة]?|متخلف[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
     // Whole-message standalone adjectives stay covered, but the same word in a
     // sentence ("هذا سؤال غبي", "أنا غبي أحيانا") is criticism or self-description.
@@ -293,6 +302,15 @@ const patterns: Record<Category, RegExp[]> = {
     /(?:(?:انت\s+)?(?:مالكش|ملكش)\s+لازم[هة]?|محدش\s+بياخد\s+بكلامك|انت\s+اخر\s+واحد\s+يتكلم|انت\s+متفهمش\s+حاج[هة]?|كلامك\s+يضحك)/u,
     // Narrow, whole-phrase Arabizi forms; avoid treating isolated tokens as abuse.
     /(?<!\b(?:mish|mesh|msh)\s+)\b(?:enta|inti|entu)\s+(?:ghaby|ghabi|ahbal)\b/i,
+    // Mixed script: Arabic feeds write the target in Arabic and the insult in
+    // English (or the reverse), which the single-script patterns miss.
+    /(?<!\p{L})(?:انت|انتي|انتوا|انتم)\s+(?:idiot|stupid|moron|loser|dumb|worthless|pathetic|clown|asshole|bastard|fraud)(?!\p{L})/iu,
+    /\b(?:you(?:'re| are)|u r)\s+(?:غبي[هة]?|حمار|فاشل[هة]?|اهبل|تافه[هة]?|حقير[هة]?)(?!\p{L})/iu,
+    // "ya" + an Arabic-script or Arabizi pronoun + an Arabizi insult.
+    /(?<!\p{L})ya\s+(?:انت|انتي|enta|enti)\s+(?:ghaby|ghabi|ahbal|2ahbal)(?!\p{L})/iu,
+    // The vocative "يا" itself is the target marker, so the pronoun is optional
+    // ("ya 2ahbal" is يا اهبل written in Arabizi).
+    /(?<!\p{L})ya\s+(?:2?ahbal|ghaby|ghabi)(?!\p{L})/iu,
     /(?<!\b(?:mish|mesh|msh)\s+)\benta\s+faker\b/i,
     /\b(?:you(?:'re| are)|u r)\s+اهبل(?!\p{L})/iu,
     /\bya\s+(?:7mar|7omar|hamar)\b/i,
@@ -380,8 +398,10 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "harassment.en-silencing-phrase",
     "harassment.en-fuck-screw-you",
     "harassment.ar-second-person-basic-insult",
+    "harassment.ar-second-person-basic-insult-reversed",
     "harassment.ar-vocative-basic-insult",
     "harassment.ar-second-person-insult-list",
+    "harassment.ar-second-person-insult-list-reversed",
     "harassment.ar-vocative-insult-list",
     "harassment.ar-standalone-insult",
     "harassment.ar-shut-up",
@@ -389,6 +409,10 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "harassment.ambiguous-mockery",
     "harassment.ar-belittling-phrase",
     "harassment.arabizi-legacy-ghaby",
+    "harassment.ar-pronoun-en-insult",
+    "harassment.en-pronoun-ar-insult",
+    "harassment.arabizi-vocative-ya-insult",
+    "harassment.arabizi-vocative-bare-insult",
     "harassment.arabizi-legacy-faker",
     "harassment.mixed-second-person-ahbal",
     "harassment.arabizi-vocative-7mar",
