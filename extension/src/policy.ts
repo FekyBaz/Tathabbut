@@ -80,6 +80,48 @@ const CONTEXTUAL_RULE_REASONS: Readonly<Record<string, string>> = {
   "harassment.ar-eg-mental-health-review": "Mental-health vocabulary is descriptive unless an insulting frame names a person."
 };
 
+// Vocabulary used to put word boundaries back into a run of single spaced
+// letters ("ا ن ت غ ب ي" is انت غبي, not انتغبي). Longest match wins, so the
+// list has to contain the longer forms first; anything unmatched stays a
+// single letter and never becomes a word on its own.
+const SPACED_LETTER_WORDS: readonly string[] = [
+  "انتوا", "انتم", "انتي", "انت", "احنا", "انا",
+  "غبيه", "غبية", "فاشله", "فاشلة", "تافهه", "تافهة", "حقيره", "حقيرة",
+  "متخلف", "متخلفه", "متخلفة", "شرموطه", "شرموطة", "متناك", "عبيط",
+  "غبي", "حمار", "فاشل", "اهبل", "هبل", "تافه", "حقير", "جاهل", "كلب",
+  "حيوان", "بهيم", "قذر", "وسخ", "زبال", "واطي", "سافل", "عرص", "خول",
+  "يا", "كسمك", "كسام", "واطي"
+].sort((a, b) => b.length - a.length);
+
+function resegmentSpacedLetters(joined: string): string {
+  // Dynamic programming, not greedy: "انتواطي" must split as انت + واطي, while
+  // greedy longest-match would take انتوا first and leave "ط ي" stranded.
+  // Cost is the number of letters that no dictionary word covers.
+  const best: number[] = new Array(joined.length + 1).fill(Infinity);
+  const takeWord: (string | null)[] = new Array(joined.length + 1).fill(null);
+  best[joined.length] = 0;
+  for (let index = joined.length - 1; index >= 0; index -= 1) {
+    let cost = 1 + best[index + 1];
+    let word: string | null = null;
+    for (const candidate of SPACED_LETTER_WORDS) {
+      if (!joined.startsWith(candidate, index)) continue;
+      const rest = best[index + candidate.length];
+      if (rest < cost) { cost = rest; word = candidate; }
+    }
+    best[index] = cost;
+    takeWord[index] = word;
+  }
+  const words: string[] = [];
+  let index = 0;
+  while (index < joined.length) {
+    const word = takeWord[index];
+    const step = word ? word.length : 1;
+    words.push(joined.slice(index, index + step));
+    index += step;
+  }
+  return words.join(" ");
+}
+
 export function normalizeForRules(text: string): string {
   return text
     .normalize("NFKC")
@@ -99,7 +141,7 @@ export function normalizeForRules(text: string): string {
     // Defeat symbol/dot obfuscation inside Arabic words (e.g. غب.ي, غ.بي, ع.ر.ص, ش*ر*م*و*ط*ة).
     .replace(/(?<=\p{Script=Arabic})[._\-*•·|/\\~+،](?=\p{Script=Arabic})/gu, "")
     // Defeat space-separated single Arabic letters (e.g. "ع ر ص", "غ ب ي").
-    .replace(/(?<=^|\s)(\p{Script=Arabic}(?:\s+\p{Script=Arabic}){2,})(?=$|\s|[،,.!?؟])/gu, (m) => m.replace(/\s+/g, ""))
+    .replace(/(?<=^|\s)(\p{Script=Arabic}(?:\s+\p{Script=Arabic}){2,})(?=$|\s|[،,.!?؟])/gu, (m) => resegmentSpacedLetters(m.replace(/\s+/g, "")))
     // V11: collapse stretches of 3+ identical letters to one, recovering
     // reviewed vocabulary from stretched spellings (idiooot, غبييي) while
     // leaving ordinary doubled letters (all, see, too, coffee) intact.
