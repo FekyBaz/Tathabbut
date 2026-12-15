@@ -428,6 +428,27 @@
    "text": "ا ل س ل ا م ع ل ي ك م",
    "expect": "ALLOW",
    "note": "spaced greeting must stay visible"
+  },
+  {
+   "id": "field-01",
+   "kind": "field-report",
+   "text": "احا",
+   "expect": "HIDE",
+   "note": "reported from a live Facebook comment"
+  },
+  {
+   "id": "field-02",
+   "kind": "field-report",
+   "text": "احه",
+   "expect": "HIDE",
+   "note": "same expletive, ه spelling"
+  },
+  {
+   "id": "field-03",
+   "kind": "field-report",
+   "text": "راحه",
+   "expect": "ALLOW",
+   "note": "ordinary word, must stay visible"
   }
  ]
 }
