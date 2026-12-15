@@ -33,6 +33,13 @@ function sampleStatus(overrides: Partial<ContentStatus> = {}): ContentStatus {
 }
 
 describe("diagnostics helpers", () => {
+  it("reports noise apart from abuse", () => {
+    const view = statusViewModel({ snapshot: sampleStatus({ noiseHidden: 2, hidden: 1 }), storageError: false }, "en", 2000);
+    expect(view.noise).toBe("2 (noise, not counted as abuse)");
+    const quiet = statusViewModel({ snapshot: sampleStatus(), storageError: false }, "en", 2000);
+    expect(quiet.noise).toBe("0 (noise, not counted as abuse)");
+  });
+
   it("reports the second axis as review-only, with its labels and no hidden count", () => {
     const quiet = statusViewModel({ snapshot: sampleStatus(), storageError: false }, "en", 2000);
     expect(quiet.axis).toContain("review only");

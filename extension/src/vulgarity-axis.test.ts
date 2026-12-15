@@ -167,7 +167,7 @@ describe("decision contract", () => {
   });
 
   it("respects the per-label enable switch and the axis switch", () => {
-    const mockery = cases.find((item) => item.entryId === "mockery.laughter-kha" && item.expect === "fire")!.text;
+    const mockery = cases.find((item) => item.entryId === "mockery.kha-run" && item.expect === "fire")!.text;
     expect(decide(mockery, { ...DEFAULT_AXIS_SETTINGS, enabledLabels: ["vulgar"] }).action).toBe("ALLOW");
     expect(decide(mockery, { ...DEFAULT_AXIS_SETTINGS, enabled: false }).action).toBe("ALLOW");
   });

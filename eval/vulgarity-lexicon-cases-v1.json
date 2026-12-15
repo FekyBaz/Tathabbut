@@ -3,27 +3,27 @@
  "note": "Per-entry cases for the maintainer's lexicon. `fire` must match, `clean` must not, `known-limitation` records a case the entry cannot separate and is reported rather than asserted.",
  "cases": [
   {
-   "entryId": "mockery.laughter-kha",
+   "entryId": "mockery.kha-run",
    "expect": "fire",
    "text": "خخخخخ انت بجد مصدق نفسك"
   },
   {
-   "entryId": "mockery.laughter-kha",
+   "entryId": "mockery.kha-run",
    "expect": "fire",
    "text": "خخ ده كلامك؟"
   },
   {
-   "entryId": "mockery.laughter-kha",
+   "entryId": "mockery.kha-run",
    "expect": "fire",
    "text": "خخ خخخ خخخخخخ زي ما انت عاوز"
   },
   {
-   "entryId": "mockery.laughter-kha",
+   "entryId": "mockery.kha-run",
    "expect": "clean",
    "text": "هههههههه أنا كنت هموت من الضحك"
   },
   {
-   "entryId": "mockery.laughter-kha",
+   "entryId": "mockery.kha-run",
    "expect": "known-limitation",
    "text": "خخخخخ الفيديو ده مضحك جداً"
   },

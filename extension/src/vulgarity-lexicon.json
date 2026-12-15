@@ -48,13 +48,13 @@
  },
  "entries": [
   {
-   "id": "mockery.laughter-kha",
+   "id": "mockery.kha-run",
    "axis": "mockery",
    "kind": "repeat",
    "char": "خ",
    "min": 2,
    "context": "standalone",
-   "reason": "Mocking laughter with no fixed letter count."
+   "reason": "Mockery written as a run of خ, an insult in Egyptian usage rather than laughter."
   },
   {
    "id": "vulgar.exclamation-aha",

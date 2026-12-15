@@ -275,7 +275,13 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   new RegExp(`${WORD_START}${AR_NEGATION}(?:انت|انتي|انتو|انتوا|انتم)\\s+(?:ال)?مريض[هة]?\\s+نفسي[هة]?${WORD_END}`, "u"),
   // 18. Excrement verbs without the و/ف proclitic wrapper: «فشخوا» (they
   // crushed) is ordinary match talk and must not resolve to ف + شخوا.
-  new RegExp(`${WORD_START}(?:شخوا|يشخ|شخيت)${WORD_END}`, "u")
+  new RegExp(`${WORD_START}(?:شخوا|يشخ|شخيت)${WORD_END}`, "u"),
+  // 19. Mockery: a run of خ as a whole word. The maintainer's reading of the
+  // language: «خخخ» is not laughter, it is mockery, an insult in Egyptian
+  // usage, so a comment carrying it is hidden like any other insult. The run
+  // is matched after normalization, which collapses three or more identical
+  // letters to one (see normalizeForRules), so «خخخخ» arrives here as «خ».
+  new RegExp(`${WORD_START}خ+${WORD_END}`, "u")
 ];
 
 export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
@@ -301,5 +307,6 @@ export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
   "harassment.ar-eg-second-person-plural-insult",
   "harassment.ar-eg-mental-health-review",
   "harassment.ar-eg-mental-health-target",
-  "harassment.ar-eg-excrement-verb"
+  "harassment.ar-eg-excrement-verb",
+  "harassment.ar-eg-mockery-kha-run"
 ];

@@ -4,6 +4,7 @@ import { pickLanguage, t } from "./i18n";
 import { BoundedTaskQueue, fingerprintText, normalizeText } from "./text-engine";
 import { isValidUuid, nextAjrItem, prefetchAjrPool } from "./ajr";
 import { recordFeedback, type Verdict } from "./feedback";
+import { classifyNoise } from "./noise";
 import { DEFAULT_AXIS_SETTINGS, classifyAxis, decideAxisPolicy } from "./vulgarity-axis";
 
 const ARTICLE_SELECTOR = '[role="article"]';
@@ -140,6 +141,8 @@ interface RunStats {
   skippedEmpty: number;
   skippedDisabled: number;
   skippedQueueFull: number;
+  /** Comments hidden as noise (a long repeated token), counted apart from abuse. */
+  noiseHidden: number;
   /** Second-axis reviews; review-only, never hidden. */
   axisReviews: number;
   axisLabels: string;
@@ -161,6 +164,7 @@ const stats: RunStats = {
   skippedEmpty: 0,
   skippedDisabled: 0,
   skippedQueueFull: 0,
+  noiseHidden: 0,
   axisReviews: 0,
   axisLabels: "",
   lastReason: "starting"
@@ -189,6 +193,7 @@ function currentStatus(): ContentStatus {
     skippedEmpty: stats.skippedEmpty,
     skippedDisabled: stats.skippedDisabled,
     skippedQueueFull: stats.skippedQueueFull,
+    noiseHidden: stats.noiseHidden,
     axisReviews: stats.axisReviews,
     axisLabels: stats.axisLabels,
     lastReason: stats.lastReason,
@@ -803,6 +808,10 @@ function categoryDecisionSummary(result: Classification): Array<Record<string, u
  * otherwise the unit itself. Multi-match units, single-block units, and
  * Any local high-specificity match keeps unit-level hiding.
  */
+// Which block a hide collapses. Every hide decision lands here, so a future
+// "hide only the offending part, keep the rest of the comment" rule is a change
+// in this one function rather than a rewrite. Today the maintainer's verdict is
+// the whole comment: an insult, a bad word or a mockery run hides all of it.
 function narrowTarget(element: Element): Element {
   if (!shouldHide(classifyLocally(textForUnit(element)), settings)) return element;
   const kids = Array.from(element.children).filter(
@@ -927,9 +936,10 @@ export function applyResult(element: Element, result: Classification, candidateI
     return;
   }
   const decision = describeDecision(result);
+  const noise = result.noise === true;
   const via = unitSource.get(element) ?? "unknown";
   const kind = unitKind(element);
-  if (decision.action !== "HIDE") {
+  if (!noise && decision.action !== "HIDE") {
     reveal(element, "classification-show");
     stats.shown += 1;
     if (decision.reason === "no-rule-match") stats.noRuleMatch += 1;
@@ -1036,7 +1046,7 @@ export function applyResult(element: Element, result: Classification, candidateI
     button.addEventListener("click", () => revealFromButton(element, target), { once: true });
     target.prepend(button);
     target.prepend(notice);
-    button.insertAdjacentElement("afterend", createFeedbackControl(target, decision));
+    if (!noise) button.insertAdjacentElement("afterend", createFeedbackControl(target, decision));
   } catch {
     // A page re-render can make the selected target temporarily unwritable.
     // Restore any partial presentation so a failed hide never leaves a
@@ -1064,7 +1074,11 @@ export function applyResult(element: Element, result: Classification, candidateI
   }
   hiddenTarget.set(element, target);
   hiddenOwner.set(target, element);
-  stats.hidden += 1;
+  if (noise) {
+    stats.noiseHidden += 1;
+  } else {
+    stats.hidden += 1;
+  }
   stats.lastReason = decision.reason;
   void persistStatus(true);
   debugLog("decision", {
@@ -1181,8 +1195,16 @@ export function evaluate(element: Element, trigger: "scan" | "mutation" = "scan"
       return;
     }
     stats.classified += 1;
-    applyResult(element, result, candidateId);
-    reviewAxis(result, text);
+    // Noise is not abuse: it is hidden through the same reversible path, but
+    // with its own reason, counter and switch, and it never reaches the abuse
+    // numbers. Abuse wins when both would fire.
+    const noise = settings.hideNoise !== false && classifyNoise(text).isNoise;
+    if (noise && describeDecision(result).action !== "HIDE") {
+      applyResult(element, { labels: [], provider: "local-heuristic", matches: [], noise: true }, candidateId);
+    } else {
+      applyResult(element, result, candidateId);
+      reviewAxis(result, text);
+    }
   });
 
   // If the bounded queue is saturated, allow a later DOM change or settings update to retry.
@@ -1277,7 +1299,8 @@ async function loadSettings(): Promise<void> {
         language: pickLanguage(candidate.language),
         replaceWithAjr: typeof candidate.replaceWithAjr === "boolean" ? candidate.replaceWithAjr : DEFAULT_SETTINGS.replaceWithAjr,
         ajrContributeViews: typeof candidate.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews,
-        axisEnabled: typeof candidate.axisEnabled === "boolean" ? candidate.axisEnabled : DEFAULT_SETTINGS.axisEnabled
+        axisEnabled: typeof candidate.axisEnabled === "boolean" ? candidate.axisEnabled : DEFAULT_SETTINGS.axisEnabled,
+        hideNoise: typeof candidate.hideNoise === "boolean" ? candidate.hideNoise : DEFAULT_SETTINGS.hideNoise
       };
       if (settings.replaceWithAjr) {
         void prefetchAjrPool();

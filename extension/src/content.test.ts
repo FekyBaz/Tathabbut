@@ -580,6 +580,56 @@ describe("content lifecycle on feed fixtures", () => {
     expect(isHidden(byId("axis-off"))).toBe(false);
   });
 
+  it("hides the whole comment when a mockery run carries a real sentence", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="mockery-comment"><div class="post-body">' +
+      "خخخخخخ شكرا على الشرح يا هندسة" +
+      "</div></div></div>";
+    await loadContentModule();
+    const comment = byId("mockery-comment");
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
+    expect(revealButtons(comment)).toBe(1);
+    await vi.waitFor(() => {
+      const snapshots = localSets
+        .map((items) => items[STATUS_KEY])
+        .filter((value): value is Record<string, unknown> => !!value && typeof value === "object");
+      const latest = snapshots[snapshots.length - 1] as unknown as { noiseHidden?: number };
+      expect(latest?.noiseHidden).toBe(0);
+    });
+  });
+
+  it("hides a repeated-token comment as noise, not as abuse", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="noise-comment"><div class="post-body">' +
+      "ه".repeat(300) +
+      "</div></div></div>";
+    await loadContentModule();
+    const comment = byId("noise-comment");
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
+    // Reversible like every other hide.
+    expect(revealButtons(comment)).toBe(1);
+    await vi.waitFor(() => {
+      const snapshots = localSets
+        .map((items) => items[STATUS_KEY])
+        .filter((value): value is Record<string, unknown> => !!value && typeof value === "object");
+      const latest = snapshots[snapshots.length - 1] as unknown as { noiseHidden?: number; hidden?: number; lastReason?: string };
+      expect(latest?.noiseHidden).toBe(1);
+      expect(latest?.hidden).toBe(0);
+      expect(latest?.lastReason).toBe("noise");
+    });
+  });
+
+  it("leaves the same comment visible when the noise switch is off", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories], hideNoise: false };
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="noise-off"><div class="post-body">' +
+      "ه".repeat(300) +
+      "</div></div></div>";
+    await loadContentModule();
+    await settle();
+    expect(isHidden(byId("noise-off"))).toBe(false);
+  });
+
   it("reports zero discovered articles on an empty feed", async () => {
     document.body.innerHTML = "";
     await loadContentModule();
@@ -2337,5 +2387,23 @@ describe("verdict control when the storage write fails", () => {
       .pop();
     expect(written).toHaveLength(1);
     expect(written![0].verdict).toBe("wrong");
+  });
+});
+
+describe("surface probe", () => {
+  const cases: Array<[string, string, string]> = [
+    ["feed-comment", '<div role="article" id="t"><div dir="auto">احا</div></div>', "t"],
+    ["reel-panel", '<div role="main"><div><div role="article" id="t"><div><div dir="auto">احا</div></div></div></div></div>', "t"],
+    ["dialog-comment", '<div role="dialog"><div role="article" id="t"><div dir="auto">احا</div></div></div>', "t"],
+    ["testid-comment", '<div data-testid="comment" id="t"><div dir="auto">احا</div></div>', "t"],
+    ["no-unit-ancestor", '<div role="main"><div><div dir="auto" id="t">احا</div></div></div>', "t"],
+    ["inside-role-button", '<div role="article" id="t"><div role="button"><div dir="auto">احا</div></div></div>', "t"]
+  ];
+  it.each(cases)("surface %s", async (_name, html, id) => {
+    document.body.innerHTML = html;
+    await loadContentModule();
+    await settle(400);
+    const el = byId(id);
+    console.log("SURFACE " + JSON.stringify({ name: _name, hidden: el.classList.contains("tathabbut-hidden") }));
   });
 });
