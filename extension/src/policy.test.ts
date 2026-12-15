@@ -1172,3 +1172,69 @@ describe("field report: «احا»", () => {
     expect(shouldHide(classifyLocally(text), DEFAULT_SETTINGS), text).toBe(false);
   });
 });
+
+describe("noise is not abuse", () => {
+  const noiseClassification = { labels: [], provider: "local-heuristic" as const, matches: [], noise: true };
+
+  it("hides a repeated-token comment with its own reason", () => {
+    const decision = decidePolicy(noiseClassification, DEFAULT_SETTINGS);
+    expect(decision.action).toBe("HIDE");
+    expect(decision.reason).toBe("noise");
+    expect(decision.categories).toEqual([]);
+  });
+
+  it("leaves noise visible when the noise switch is off", () => {
+    const decision = decidePolicy(noiseClassification, { ...DEFAULT_SETTINGS, hideNoise: false });
+    expect(decision.action).toBe("ALLOW");
+    expect(decision.reason).toBe("noise-disabled");
+  });
+
+  it("hides nothing at all when filtering is off", () => {
+    const decision = decidePolicy(noiseClassification, { ...DEFAULT_SETTINGS, enabled: false });
+    expect(decision.action).toBe("ALLOW");
+    expect(decision.reason).toBe("filter-disabled");
+  });
+});
+
+describe("mockery: a run of خ", () => {
+  const hides = (text: string) => shouldHide(classifyLocally(text), DEFAULT_SETTINGS);
+  const ruleIds = (text: string) => classifyLocally(text).matches.map((match) => match.ruleId);
+
+  it.each([
+    "خخخخ",
+    "خخخخخخخخخخ",
+    "خ".repeat(300)
+  ])("hides the mockery run alone: %s", (text) => {
+    expect(hides(text)).toBe(true);
+    expect(ruleIds(text)).toContain("harassment.ar-eg-mockery-kha-run");
+  });
+
+  it("matches a two-letter run and a collapsed long run the same way", () => {
+    // normalizeForRules turns خخخخ into خ, so both arrive at the rule as a run.
+    expect(ruleIds("خخ")).toContain("harassment.ar-eg-mockery-kha-run");
+    expect(ruleIds("خ")).toContain("harassment.ar-eg-mockery-kha-run");
+  });
+
+  it("hides the whole comment when a real sentence follows the run", () => {
+    const text = "خخخخخخ شكرا على الشرح يا هندسة";
+    expect(hides(text)).toBe(true);
+    expect(ruleIds(text)).toContain("harassment.ar-eg-mockery-kha-run");
+  });
+
+  it("hides the whole comment when the run follows a real sentence", () => {
+    expect(hides("شرح جميل خخخخخخ")).toBe(true);
+  });
+
+  it.each([
+    ["خالد", "a name"],
+    ["خبر مهم النهاردة", "a word that starts with خ"],
+    ["مخ", "خ inside a word"],
+    ["الخ", "abbreviation for etc."]
+  ])("leaves %s visible (%s)", (text) => {
+    expect(ruleIds(text)).not.toContain("harassment.ar-eg-mockery-kha-run");
+  });
+
+  it("keeps laughter out of the mockery rule", () => {
+    expect(ruleIds("هههههههه")).not.toContain("harassment.ar-eg-mockery-kha-run");
+  });
+});

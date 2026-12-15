@@ -20,6 +20,12 @@ export interface Classification {
   labels: LabelScore[];
   provider: "local-heuristic";
   matches: RuleMatch[];
+  /**
+   * Set by the content script for a comment that is only a long run of one
+   * repeated token. Noise is hidden, but it is never abuse: it has its own
+   * reason, its own counter and its own switch.
+   */
+  noise?: boolean;
 }
 
 export interface RuleMatch {
@@ -44,6 +50,12 @@ export interface UserSettings {
   replaceWithAjr?: boolean;
   ajrContributeViews?: boolean;
   /**
+   * Hide comments that are nothing but a long repeated token (a wall of هههه,
+   * 😂 or !!!). Off leaves them visible. Separate from the abuse categories on
+   * purpose: this is noise, not abuse.
+   */
+  hideNoise?: boolean;
+  /**
    * Second axis (vulgarity / mockery) review. When on, matching comments are
    * counted and surfaced in the popup but never hidden: hiding is opt-in and
    * not exposed by the popup.
@@ -58,6 +70,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   language: DEFAULT_LANGUAGE,
   replaceWithAjr: false,
   ajrContributeViews: false,
+  hideNoise: true,
   axisEnabled: true
 };
 
@@ -586,6 +599,12 @@ export function decidePolicy(result: Classification, settings: UserSettings): Po
     return { action: "ALLOW", reason: "non-local-classification", categories: [], ruleIds: [] };
   }
   if (!settings.enabled) return { action: "ALLOW", reason: "filter-disabled", categories: [], ruleIds: [] };
+  if (result.noise === true) {
+    if (settings.hideNoise === false) {
+      return { action: "ALLOW", reason: "noise-disabled", categories: [], ruleIds: [] };
+    }
+    return { action: "HIDE", reason: "noise", categories: [], ruleIds: ["noise.repeated-token"] };
+  }
   if (!Number.isFinite(settings.threshold) || settings.threshold < 0 || settings.threshold > 1) {
     return { action: "ALLOW", reason: "invalid-rule-threshold", categories: [], ruleIds: [] };
   }

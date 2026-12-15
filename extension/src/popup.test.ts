@@ -192,6 +192,7 @@ describe("popup save flow", () => {
         replaceWithAjr: false,
         ajrContributeViews: false,
         axisEnabled: true,
+        hideNoise: true,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.71,
         language: "en"
@@ -213,6 +214,7 @@ describe("popup save flow", () => {
         replaceWithAjr: false,
         ajrContributeViews: false,
         axisEnabled: true,
+        hideNoise: true,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.85,
         language: "ar"
@@ -230,6 +232,18 @@ describe("popup save flow", () => {
     await settle(150);
     const saved = mocks().set.mock.calls.at(-1)?.[0] as { tathabbutSettings: { axisEnabled: boolean } };
     expect(saved.tathabbutSettings.axisEnabled).toBe(false);
+  });
+
+  it("defaults the noise switch on and persists it when switched off", async () => {
+    await loadPopupModule();
+    const noise = document.getElementById("hideNoise") as HTMLInputElement;
+    expect(noise).not.toBeNull();
+    expect(noise.checked).toBe(true);
+    noise.checked = false;
+    (document.getElementById("save") as HTMLButtonElement).click();
+    await settle(150);
+    const saved = mocks().set.mock.calls.at(-1)?.[0] as { tathabbutSettings: { hideNoise: boolean } };
+    expect(saved.tathabbutSettings.hideNoise).toBe(false);
   });
 
   it("keeps the hidden hate category in storage when saving", async () => {
@@ -251,6 +265,7 @@ describe("popup save flow", () => {
       replaceWithAjr: false,
       ajrContributeViews: false,
       axisEnabled: true,
+      hideNoise: true,
       enabledCategories: ["harassment", "hate", "threats", "spam"],
       threshold: 0.85,
       language: "en"

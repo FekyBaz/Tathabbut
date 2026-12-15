@@ -20,6 +20,8 @@ export interface ContentStatus {
   skippedEmpty: number;
   skippedDisabled: number;
   skippedQueueFull: number;
+  /** Comments hidden as noise (repeated token), counted apart from abuse. */
+  noiseHidden?: number;
   /** Second-axis (vulgarity/mockery) review count; review-only, never hidden. */
   axisReviews?: number;
   /** Axis labels that fired, comma-separated (e.g. "vulgar,mockery"). */
@@ -33,6 +35,7 @@ export interface ContentStatus {
 import type { Language } from "./i18n";
 
 const REASON_TEXT_EN: Record<string, string> = {
+  noise: "The whole comment was a long repeated token, so it was hidden as noise.",
   "rule-match": "A rule matched and the item was hidden.",
   "no-rule-match": "No rule matched the text.",
   "below-threshold": "A rule matched, but its score is under the threshold.",
@@ -116,6 +119,7 @@ export interface StatusView {
   source: string;
   skips: string;
   axis: string;
+  noise: string;
 }
 
 const DASH = "—";
@@ -161,7 +165,8 @@ export function statusViewModel(
       updated: DASH,
       source: DASH,
       skips: DASH,
-      axis: DASH
+      axis: DASH,
+      noise: DASH
     };
   }
   const snapshot = input.snapshot;
@@ -177,7 +182,8 @@ export function statusViewModel(
       updated: DASH,
       source: DASH,
       skips: DASH,
-      axis: DASH
+      axis: DASH,
+      noise: DASH
     };
   }
   const known: Omit<StatusView, "started" | "settings"> = {
@@ -197,6 +203,9 @@ export function statusViewModel(
         snapshot.skippedQueueFull + " queue-full · " +
         (snapshot.hideFailed ?? 0) + " hide-failed",
     axis: axisText(snapshot, lang),
+    noise: lang === "ar"
+      ? (snapshot.noiseHidden ?? 0) + " (ضوضاء، لا تدخل في عدّ الإساءة)"
+      : (snapshot.noiseHidden ?? 0) + " (noise, not counted as abuse)",
     updated: formatStatusAge(snapshot.updatedAt, lang, now),
     source: snapshot.origin || (lang === "ar" ? "موقع غير معروف" : "unknown site")
   };

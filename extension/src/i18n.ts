@@ -18,6 +18,7 @@ export interface LocaleStrings {
   replaceWithAjrLabel: string;
   ajrContributeViewsLabel: string;
   axisEnabledLabel: string;
+  hideNoiseLabel: string;
   categoriesLegend: string;
   categoryHarassment: string;
   categoryHate: string;
@@ -40,6 +41,7 @@ export interface LocaleStrings {
   rowReason: string;
   rowSkips: string;
   rowAxis: string;
+  rowNoise: string;
   rowUpdated: string;
   rowSource: string;
   statusLoadFailed: string;
@@ -81,6 +83,7 @@ const en: LocaleStrings = {
   replaceWithAjrLabel: "Replace hidden content with a reminder from Ajr Layanqate3",
   ajrContributeViewsLabel: "Contribute to Ajr Layanqate3 view counter (sends anonymous aggregate counts every 30 minutes only, with no text, links, or personal IDs)",
   axisEnabledLabel: "Count vulgar and mocking comments (review only — nothing is hidden by this)",
+  hideNoiseLabel: "Hide comments that are only a long repeated token (هههه، 😂😂، !!!) — noise, not abuse",
   categoriesLegend: "Filter categories",
   categoryHarassment: "Personal insults / harassment",
   categoryHate: "Hateful or dehumanizing attacks",
@@ -103,6 +106,7 @@ const en: LocaleStrings = {
   rowReason: "Last outcome",
   rowSkips: "Skipped by cause",
   rowAxis: "Vulgar/mocking review",
+  rowNoise: "Hidden as noise",
   rowUpdated: "Status updated",
   rowSource: "Reported from",
   statusLoadFailed: "Could not load settings; defaults are active.",
@@ -144,6 +148,7 @@ const ar: LocaleStrings = {
   replaceWithAjrLabel: "استبدال المحتوى المخفي بذكر من أجر لا ينقطع",
   ajrContributeViewsLabel: "المساهمة في عدّاد ظهورات أجر لا ينقطع (يرسل أرقاماً مجمّعة مجهولة كل 30 دقيقة فقط، دون أي نصوص أو روابط أو معرّفات شخصية)",
   axisEnabledLabel: "عدّ التعليقات السوقية والمستفزّة (مراجعة فقط — لا يُخفى بها شيء)",
+  hideNoiseLabel: "إخفاء التعليقات التي ليست إلا تكراراً طويلاً لحرف أو رمز (هههه، 😂😂، !!!) — ضوضاء وليست إساءة",
   categoriesLegend: "أنواع المحتوى المحجوب",
   categoryHarassment: "الشتائم والإهانات الشخصية",
   categoryHate: "خطاب الكراهية والعنصرية",
@@ -166,6 +171,7 @@ const ar: LocaleStrings = {
   rowReason: "آخر نتيجة",
   rowSkips: "المتجاوَز حسب السبب",
   rowAxis: "مراجعة السوقية والاستفزاز",
+  rowNoise: "المخفي كضوضاء",
   rowUpdated: "آخر تحديث للحالة",
   rowSource: "مصدر التقرير",
   statusLoadFailed: "تعذر تحميل الإعدادات؛ الإعدادات الافتراضية نشطة.",
