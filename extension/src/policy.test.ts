@@ -1100,3 +1100,47 @@ describe("space-separated letters", () => {
     expect(classifyLocally(text).labels.map((label) => label.category)).not.toContain("harassment");
   });
 });
+
+describe("word boundaries", () => {
+  // JavaScript's \b is ASCII-only, so a rule written as \bكلب\b can never match
+  // Arabic at all, and the usual fallback ("\b" + word + "\b|" + word) turns the
+  // whole rule into substring matching: «كلب» then blocks «كلبش» and «المكلبش».
+  // These cases pin both halves of that: a blocked word inside a longer word
+  // must not match, and the word itself still must.
+  // The Arabic rules are the ones at risk: «كلب» as a prefix of «كلبش» and
+  // «كلبشة», with and without a target in front, must not fire.
+  it.each([
+    "كلبش",
+    "المكلبش",
+    "كلبشة",
+    "كلابش",
+    "خوليو",
+    "classic",
+    "pass",
+    "assassin",
+    "oxymoron",
+    "idiotic",
+    "moronic",
+    "ghabyan",
+    "fakeries"
+  ])("does not match a blocked word inside a longer word: %s", (text) => {
+    expect(shouldHide(classifyLocally(text), DEFAULT_SETTINGS), text).toBe(false);
+  });
+
+  it.each([
+    "انت كلبش",
+    "انت غبيش",
+    "يا كلبشة"
+  ])("does not match a blocked word that a longer word extends, even with a target: %s", (text) => {
+    expect(shouldHide(classifyLocally(text), DEFAULT_SETTINGS), text).toBe(false);
+  });
+
+  it.each([
+    ["انت كلب", "harassment.ar-second-person-insult-list"],
+    ["انت غبي", "harassment.ar-second-person-basic-insult"],
+    ["you are an idiot", "harassment.direct-en-insult"],
+    ["enta ghaby", "harassment.arabizi-legacy-ghaby"]
+  ])("still matches the word itself: %s", (text, ruleId) => {
+    expect(classifyLocally(text).matches.map((match) => match.ruleId), text).toContain(ruleId);
+  });
+});
