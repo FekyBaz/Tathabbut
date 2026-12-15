@@ -281,7 +281,15 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // usage, so a comment carrying it is hidden like any other insult. The run
   // is matched after normalization, which collapses three or more identical
   // letters to one (see normalizeForRules), so «خخخخ» arrives here as «خ».
-  new RegExp(`${WORD_START}خ+${WORD_END}`, "u")
+  new RegExp(`${WORD_START}خ+${WORD_END}`, "u"),
+  // 20. «ابن المعرض» and its variants, reported from the field as the insult
+  // in «... ابعلي اسدالين يا بن المعرض». Only the kinship word plus the
+  // definite «المعرض» counts: «معرض الكتاب» and «رحت المعرض» are ordinary
+  // speech and must stay visible.
+  new RegExp(
+    `${WORD_START}(?:ابن|بن|بنت|ولاد|ولد)\\s+المعرض${WORD_END}`,
+    "u"
+  )
 ];
 
 export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
@@ -308,5 +316,6 @@ export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
   "harassment.ar-eg-mental-health-review",
   "harassment.ar-eg-mental-health-target",
   "harassment.ar-eg-excrement-verb",
-  "harassment.ar-eg-mockery-kha-run"
+  "harassment.ar-eg-mockery-kha-run",
+  "harassment.ar-eg-ibn-almaarad"
 ];
