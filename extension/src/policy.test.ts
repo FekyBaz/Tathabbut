@@ -1144,3 +1144,31 @@ describe("word boundaries", () => {
     expect(classifyLocally(text).matches.map((match) => match.ruleId), text).toContain(ruleId);
   });
 });
+
+describe("field report: «احا»", () => {
+  // Reported from a real Facebook comment: the body was exactly «احا» and it
+  // stayed visible. The alef forms were already covered; the ه forms in the
+  // maintainer's own lexicon were not, so the same expletive spelled «احه» went
+  // through untouched.
+  it.each([
+    ["احا", "harassment.ar-eg-severe-profanity"],
+    ["Belal El-shamy احا", "harassment.ar-eg-severe-profanity"],
+    ["أحا", "harassment.ar-eg-severe-profanity"],
+    ["احه", "harassment.ar-eg-severe-profanity"],
+    ["أحه", "harassment.ar-eg-severe-profanity"],
+    ["احاااا", "harassment.ar-eg-severe-profanity"]
+  ])("hides the reported expletive: %s", (text, ruleId) => {
+    expect(classifyLocally(text).matches.map((match) => match.ruleId), text).toContain(ruleId);
+  });
+
+  it.each([
+    "احاسيس",
+    "راحه",
+    "سلاحه",
+    "راحة",
+    "احنا",
+    "وجه"
+  ])("keeps ordinary words that contain the same letters visible: %s", (text) => {
+    expect(shouldHide(classifyLocally(text), DEFAULT_SETTINGS), text).toBe(false);
+  });
+});

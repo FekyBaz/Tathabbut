@@ -67,6 +67,10 @@ const SEVERE_PROFANITY_TOKENS = [
   "ديوث",
   "ديوس",
   "احا+",
+  // The same expletive written with ه instead of the final alef: the lexicon
+  // lists احا, أحا, احه and أحه as one entry, and the matcher only had the
+  // alef forms, so «احه» went through untouched.
+  "احه+",
   "ا7ا+",
   "خرا+",
   "خر[هة]",
