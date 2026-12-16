@@ -66,21 +66,9 @@ const SEVERE_PROFANITY_TOKENS = [
   "خوول[هة]?",
   "ديوث",
   "ديوس",
-  "احا+",
-  // The same expletive written with ه instead of the final alef: the lexicon
-  // lists احا, أحا, احه and أحه as one entry, and the matcher only had the
-  // alef forms, so «احه» went through untouched.
-  "احه+",
-  // The same expletive again, as «احيه», reported from a real comment
-  // section («احيه يابو سوسو احيه»). The lexicon lists احا/أحا/احه/أحه; this
-  // spelling belongs to the same family and the matcher had none of it.
-  "احيه+",
   // «كسم» written as one token, «اكسم», reported from a real comment
   // («اكسم بلاه بحبك اوي»).
   "اكسم(?:ه|ك|ي|و)?",
-  "ا7ا+",
-  "خرا+",
-  "خر[هة]",
   "خراتا",
   "اتفو+",
   "معتوه[هة]?",
@@ -258,9 +246,37 @@ const TARGETED_EGYPTIAN_INSULTS_THIRD = TARGETED_EGYPTIAN_INSULT_LIST
   .filter((token) => token !== "رخيص[هة]?")
   .join("|");
 
+// Exclamation-capable tokens: they express the speaker's feeling as often as
+// they attack someone, so they carry a target requirement of their own.
+const EXCLAMATION_TOKENS = ["احا+", "احه+", "احيه+", "ا7ا+", "خرا+", "خر[هة]"].join("|");
+// What counts as a target near an exclamation: a second-person pronoun, a
+// vocative, or a preposition carrying a person.
+// Deliberately not a bare pronoun: «احيه انتو بتحتفلو ع ايه» aims «احيه» at
+// «انتو» and is still a man teasing rival fans, not an insult. A vocative or a
+// preposition that carries a person is a target; a subject pronoun is not.
+const TARGET_CUE = "(?:عليك|عليكم|عليه|عليها|عليهم|يا\\s+\\p{L}+)";
+
 export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // 1. Severe standalone Egyptian Arabic profanity (supports و/ف + ب/ل/ك + ال prefixes)
   new RegExp(`${WORD_START}${AR_NEGATION}${withArabicPrefixes(SEVERE_PROFANITY_TOKENS)}${WORD_END}`, "u"),
+  // 1a/1b. The expletive family as an exclamation. «احا» and «خرا» express
+  // exasperation, delight or disgust with nobody on the receiving end, and on
+  // real comment threads that is most of their occurrences: «احا انا
+  // زملكاوى وربنا…» is a man laughing at his own team, not an attack. So the
+  // token hides only when the comment is nothing but the token (the field
+  // report that started this: a bare «احا» aimed at someone), or when a
+  // target sits within three tokens of it.
+  // A short comment that is essentially the exclamation — «احا», «Belal El-shamy
+  // احا», «خرا» — keeps hiding: that is the field report that started this, and
+  // a bare exclamation aimed at whoever is reading is what he reported. A long
+  // comment needs a target, because at length the exclamation is usually the
+  // speaker's own reaction.
+  new RegExp(`^\\s*(?:\\S+\\s+){0,3}(?:${withArabicPrefixes(EXCLAMATION_TOKENS)})(?:\\s+\\S+){0,2}\\s*$`, "u"),
+  new RegExp(
+    `(?:${WORD_START}(?:${withArabicPrefixes(EXCLAMATION_TOKENS)})${WORD_END}(?:\\s+\\S+){0,3}\\s+${TARGET_CUE}` +
+    `|${TARGET_CUE}(?:\\s+\\S+){0,3}\\s+(?:${withArabicPrefixes(EXCLAMATION_TOKENS)})${WORD_END})`,
+    "u"
+  ),
   // 2. Familial slurs: (يا)? (ابن|بنت|اولاد|ولاد|عيال) الـ... (including attached يابن/يابنت/يولاد)
   new RegExp(`${WORD_START}(?:يا\\s*)?(?:ابن|بنت|اولاد|ولاد|عيال)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${WORD_END}`, "u"),
   new RegExp(`${WORD_START}(?:يابن|يبن|يابنت|يولاد)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${WORD_END}`, "u"),
@@ -291,7 +307,7 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // 12. Human-targeted بهايم (keeps livestock/market contexts safe)
   new RegExp(`${WORD_START}(?:(?:فيه|شوي[هة]|دول|يا|ناس|انتم|انتو)\\s+(?:ال)?بهايم|بهايم\\s+(?:بتقول|بيقولوا|مش\\s+فاهمين))${WORD_END}`, "u"),
   // 13. Direct Egyptian personal put-down phrases & human-targeted اوساخ
-  new RegExp(`${WORD_START}(?:يا\\s*لطخ|عبيط\\s+و(?:غبي|مستغل)|عيل\\s+منافق|(?:انسان|واحد)\\s+تاف[هة]+|(?:يخس|اخص|اخس)\\s+(?:عليك|علي)|(?:معندكش|ما\\s+عندكش)\\s+دم|انت\\s+عار\\s+علي|(?:و)?(?:انت|انتي|انتم)\\s+مال\\s+ام(?:ك|كم)|(?:يا|انتم|انتو|دول|شوي[هة]|ناس|عالم|بشر|حكوم[هة])\\s+(?:ال)?اوساخ|(?:عيل|واد|واحد|شخص|انت|انتي|دمك|بوست|محتوي|تعليق|كومنت|هزار|فيديو)\\s+بيض[هة]?|يا\\s+بيض[هة]?)${WORD_END}`, "u"),
+  new RegExp(`${WORD_START}(?:يا\\s*لطخ|عبيط\\s+و(?:غبي|مستغل)|عيل\\s+منافق|(?:انسان|واحد)\\s+تاف[هة]+|(?:يخس|اخص|اخس)\\s+(?:عليك|عليكم|عليه|عليها|عليهم)|(?:معندكش|ما\\s+عندكش)\\s+دم|انت\\s+عار\\s+علي|(?:و)?(?:انت|انتي|انتم)\\s+مال\\s+ام(?:ك|كم)|(?:يا|انتم|انتو|دول|شوي[هة]|ناس|عالم|بشر|حكوم[هة])\\s+(?:ال)?اوساخ|(?:عيل|واد|واحد|شخص|انت|انتي|دمك|بوست|محتوي|تعليق|كومنت|هزار|فيديو)\\s+بيض[هة]?|يا\\s+بيض[هة]?)${WORD_END}`, "u"),
   // 14. Egyptian/Maghrebi Arabizi (Franco) & hybrid profanity
   /(?:^|\b)(?:a7a+|nik\s+(?:o?mok|omak|ummak)|kmsك|kosomak|kosomk|kos\s*omak|kos\s*omk|ksmk|ksmak|kos\s*o5tak|kos\s*okhtak|5awal|khawal|3ars|m3aras|sharmota|sharmoota|metnak|metnaka|ebn\s+el\s+(?:kalb|wes5a|weskha|sharmota|metnaka|3ars)|bent\s+el\s+(?:kalb|wes5a|weskha|sharmota|metnaka)|yel3an\s+(?:abook|abok|omak|denak|deenak)|yelen\s+abook)(?=$|\b|[\s،,.!?؟])/iu,
   // 15. Human-subject + insult predicate (صاحب المنشور غبي، المدير غبي، صاحب التعليق غبي)
@@ -323,6 +339,8 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
 
 export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
   "harassment.ar-eg-severe-profanity",
+  "harassment.ar-eg-exclamation-alone",
+  "harassment.ar-eg-exclamation-targeted",
   "harassment.ar-eg-familial-slur",
   "harassment.ar-eg-familial-slur-attached",
   "harassment.ar-eg-curse-target",
