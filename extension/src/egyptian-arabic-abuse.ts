@@ -71,6 +71,13 @@ const SEVERE_PROFANITY_TOKENS = [
   // lists احا, أحا, احه and أحه as one entry, and the matcher only had the
   // alef forms, so «احه» went through untouched.
   "احه+",
+  // The same expletive again, as «احيه», reported from a real comment
+  // section («احيه يابو سوسو احيه»). The lexicon lists احا/أحا/احه/أحه; this
+  // spelling belongs to the same family and the matcher had none of it.
+  "احيه+",
+  // «كسم» written as one token, «اكسم», reported from a real comment
+  // («اكسم بلاه بحبك اوي»).
+  "اكسم(?:ه|ك|ي|و)?",
   "ا7ا+",
   "خرا+",
   "خر[هة]",
@@ -122,6 +129,10 @@ const FAMILIAL_INSULT_ROOTS = [
   "قحب[هة]?",
   "لبو[هة]?",
   "عاهر[هة]?",
+  // The plural form of the same slur, reported from a real comment
+  // («وهنشوف فالاخر يولاد الزواني»): the singular was covered, the plural
+  // was not.
+  "زواني[هة]?",
   "حرامي[هة]?",
   "زبال[هة]?",
   "جزم[هة]?",
@@ -242,8 +253,11 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   new RegExp(`${WORD_START}(?:(?:يلعن|ينعل|الله\\s+يلعن)\\s+(?:${CURSE_TARGETS})|الله\\s+(?:يلعن|ينعل)(?:ك|كم|هم|ه|ها)|(?:ي|ا)(?:ل|ن)عن\\s+(?:اللي|الي)\\s+جاب(?:ك|كم|هم|ه|ها))${WORD_END}`, "u"),
   // 4. Vocative Egyptian insults (supports both "يا عرص" and attached "ياعرص")
   new RegExp(`${WORD_START}يا\\s*(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
-  // 5. Second-person Egyptian insults (with negation guard)
-  new RegExp(`${WORD_START}${AR_NEGATION}(?:انت|انتي|انتو|انتوا|انتم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
+  // 5. Second-person Egyptian insults (with negation guard). The anna +
+  // attached pronoun forms (انك/انكي/انكم/انه/انها/انهم) carry the same
+  // insult as انت: «برغم انك عبيط جدا» went through untouched while
+  // «انت عبيط» hid.
+  new RegExp(`${WORD_START}${AR_NEGATION}(?:انت|انتي|انتو|انتوا|انتم|انك|انكي|انكم|انه|انها|انهم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
   // 6. Third-person Egyptian insults (with negation guard)
   new RegExp(`${WORD_START}${AR_NEGATION}(?:هو|هي|هم|هما)\\s+(?:${TARGETED_EGYPTIAN_INSULTS_THIRD})${WORD_END}`, "u"),
   // 7. Standalone or demonstrative/nominal Egyptian Arabic put-downs (ساذج، جهل، خروف، فاشل ادج، الفشل بنفسه، قمة الفشل)

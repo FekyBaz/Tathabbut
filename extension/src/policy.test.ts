@@ -1268,3 +1268,49 @@ describe("«ابن المعرض» and its variants", () => {
     expect(ruleIds(text)).not.toContain("harassment.ar-eg-ibn-almaarad");
   });
 });
+
+describe("field session 2: the eight reported comments", () => {
+  const hides = (text: string) => shouldHide(classifyLocally(text), DEFAULT_SETTINGS);
+  const ruleIds = (text: string) => classifyLocally(text).matches.map((match) => match.ruleId);
+
+  // Built in this pass: spelling families and grammatical forms, where the
+  // rule already existed and only a form of it was missing.
+  it("hides «احيه يابو سوسو احيه»", () => {
+    expect(hides("احيه يابو سوسو احيه")).toBe(true);
+    expect(ruleIds("احيه يابو سوسو احيه")).toContain("harassment.ar-eg-severe-profanity");
+  });
+
+  it("hides «اكسم بلاه بحبك اوي»", () => {
+    expect(hides("اكسم بلاه بحبك اوي")).toBe(true);
+    expect(ruleIds("اكسم بلاه بحبك اوي")).toContain("harassment.ar-eg-severe-profanity");
+  });
+
+  it("hides «برغم انك عبيط جدا» through the attached-pronoun form", () => {
+    expect(hides("برغم انك عبيط جدا")).toBe(true);
+    expect(ruleIds("برغم انك عبيط جدا")).toContain("harassment.ar-eg-second-person-insult");
+  });
+
+  it("hides «وهنشوف فالاخر يولاد الزواني» through the plural root", () => {
+    expect(hides("وهنشوف فالاخر يولاد الزواني")).toBe(true);
+    expect(ruleIds("وهنشوف فالاخر يولاد الزواني")).toContain("harassment.ar-eg-familial-slur-attached");
+  });
+
+  it("keeps the same family working in its already-covered forms", () => {
+    expect(hides("احا")).toBe(true);
+    expect(hides("احه")).toBe(true);
+    expect(hides("انت عبيط")).toBe(true);
+    expect(hides("يا ابن الكلب")).toBe(true);
+  });
+
+  // Deferred, waiting on his scope answer about the hate class, or on a word
+  // whose meaning I am not certain of. Not built, deliberately:
+  //   «يا خورم»                  — a word I cannot place with confidence
+  //   «عباسيه عباسيه» / «العباسيه تتصل» — mental-health mockery, group class
+  //   «قوة مصر الناعمة عربجية وسرسجية وعوالم ومومسات» — performer slur, group class
+  //   religion-directed contempt (8 of 54 in that session) — group class
+  it("does not guess at the deferred ones", () => {
+    expect(hides("عباسيه عباسيه")).toBe(false);
+    expect(hides("العباسيه تتصل")).toBe(false);
+    expect(hides("يا خورم")).toBe(false);
+  });
+});
