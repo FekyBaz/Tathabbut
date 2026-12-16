@@ -419,12 +419,33 @@ function textForUnit(element: Element): string {
 // collide too easily to hide by text alone.
 const hiddenCopies = new WeakMap<Element, Element[]>();
 // One copy can be claimed by more than one hidden unit; it stays collapsed until
-// the last claimant is revealed.
-const copyClaims = new Map<Element, number>();
+// the last claimant is revealed. The count lives on the copy itself, so a copy
+// that leaves the page with its row takes its count with it instead of pinning a
+// detached subtree in a module-level map.
+const COPY_CLAIMS_ATTR = "data-tathabbut-copy-claims";
 // The walk outward stops before it reaches a container that spans several items,
 // so a copy in a neighbouring post is never taken for this one's.
 const MAX_COPY_WALK_DEPTH = 8;
 const MAX_COPY_WALK_LEAVES = 12;
+
+function copyClaimsOf(copy: Element): number {
+  const raw = copy.getAttribute(COPY_CLAIMS_ATTR);
+  if (raw === null) return 0;
+  const claims = Number.parseInt(raw, 10);
+  return Number.isFinite(claims) && claims > 0 ? claims : 0;
+}
+
+function setCopyClaims(copy: Element, claims: number): void {
+  if (claims > 0) {
+    copy.setAttribute(COPY_CLAIMS_ATTR, String(claims));
+    copy.classList.add(HIDDEN_COPY_CLASS);
+    copy.setAttribute("data-tathabbut-copy", "true");
+    return;
+  }
+  copy.removeAttribute(COPY_CLAIMS_ATTR);
+  copy.classList.remove(HIDDEN_COPY_CLASS);
+  copy.removeAttribute("data-tathabbut-copy");
+}
 
 function ariaHiddenCopyAreas(target: Element, text: string): Element[] {
   const areas: Element[] = [];
@@ -451,15 +472,15 @@ function ariaHiddenCopyAreas(target: Element, text: string): Element[] {
 
 function hideSameTextCopies(target: Element): void {
   if (unitSource.get(target) !== "ssr") return;
+  // A repeated hide for the same unit releases its earlier claim first. One
+  // target stores one copy list, so stacking a second claim would leave the
+  // copies collapsed after a single reveal.
+  releaseCopies(target);
   const text = textForUnit(target);
   if (text === "") return;
   const areas = ariaHiddenCopyAreas(target, text);
   if (areas.length === 0) return;
-  for (const area of areas) {
-    copyClaims.set(area, (copyClaims.get(area) ?? 0) + 1);
-    area.classList.add(HIDDEN_COPY_CLASS);
-    area.setAttribute("data-tathabbut-copy", "true");
-  }
+  for (const area of areas) setCopyClaims(area, copyClaimsOf(area) + 1);
   hiddenCopies.set(target, areas);
 }
 
@@ -467,16 +488,7 @@ function releaseCopies(target: Element): void {
   const copies = hiddenCopies.get(target);
   if (copies === undefined) return;
   hiddenCopies.delete(target);
-  for (const copy of copies) {
-    const claims = (copyClaims.get(copy) ?? 1) - 1;
-    if (claims > 0) {
-      copyClaims.set(copy, claims);
-      continue;
-    }
-    copyClaims.delete(copy);
-    copy.classList.remove(HIDDEN_COPY_CLASS);
-    copy.removeAttribute("data-tathabbut-copy");
-  }
+  for (const copy of copies) setCopyClaims(copy, copyClaimsOf(copy) - 1);
 }
 
 function isStandaloneTextBlock(element: Element): boolean {
