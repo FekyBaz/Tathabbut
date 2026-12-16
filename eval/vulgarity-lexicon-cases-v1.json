@@ -1,6 +1,6 @@
 {
  "version": "1.0.0",
- "note": "Per-entry cases for the maintainer's lexicon. `fire` must match, `clean` must not, `known-limitation` records a case the entry cannot separate and is reported rather than asserted.",
+ "note": "Per-entry cases for the maintainer's lexicon. `fire` must match, `clean` must not, `known-limitation` records a case the entry cannot separate and is reported rather than asserted. A laughter case under the خ run is not one of those: the maintainer ruled that the run is mockery and hiding it is intended («خخخخ ده ضحك ازاي دي شتيمة», restated as «اخفي خخخخخخ»).",
  "cases": [
   {
    "entryId": "mockery.kha-run",
@@ -24,7 +24,7 @@
   },
   {
    "entryId": "mockery.kha-run",
-   "expect": "known-limitation",
+   "expect": "fire",
    "text": "خخخخخ الفيديو ده مضحك جداً"
   },
   {

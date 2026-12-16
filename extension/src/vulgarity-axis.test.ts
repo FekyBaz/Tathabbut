@@ -93,8 +93,12 @@ describe("per-entry cases", () => {
       console.log(
         "known limitation", item.entryId, JSON.stringify(item.text), "->", JSON.stringify(firedIds(item.text))
       );
+      // A documented limitation is a case the entry cannot separate, so it must
+      // stay quiet. An empty list is a fix, not a regression: the laughter case
+      // under the خ run used to sit here until the maintainer ruled that hiding
+      // the run is intended.
+      expect(firedIds(item.text)).toEqual([]);
     }
-    expect(limitations.length).toBeGreaterThan(0);
   });
 });
 
