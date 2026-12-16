@@ -2231,6 +2231,29 @@ describe("foundation audit: extraction, identity, mutations, and ambiguity", () 
     expect(isHidden(neighbor)).toBe(false);
   });
 
+  it("re-hides the unit when the user clicks the re-hide control", async () => {
+    // A mobile text run is its own unit: the re-hide control is inserted beside
+    // it, not inside it, so the unit's text is unchanged by the reveal.
+    document.body.innerHTML = mobileShell(
+      '<div class="m bg-s3" data-mcomponent="MContainer" id="rehide-row">' +
+        serverText("rehide-body", "You are an idiot") +
+        "</div>"
+    );
+    await loadContentModule();
+    const body = byId("rehide-body");
+    await vi.waitFor(() => expect(isHidden(body)).toBe(true));
+
+    (body.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    await settle();
+    expect(isHidden(body)).toBe(false);
+    const rehide = document.querySelector(".tathabbut-rehide") as HTMLButtonElement | null;
+    expect(rehide).not.toBeNull();
+
+    rehide!.click();
+    await vi.waitFor(() => expect(isHidden(body)).toBe(true));
+    expect(body.querySelectorAll(":scope > .tathabbut-reveal").length).toBe(1);
+  });
+
   it("rehides a replacement target whose text is unchanged", async () => {
     document.body.innerHTML =
       '<div role="article" id="audit-replace-post">' +

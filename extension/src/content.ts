@@ -823,13 +823,20 @@ export function reveal(element: Element, reason = "reconsideration"): void {
   releaseHiddenTarget(owner, target, false);
 }
 
-function rehideFromButton(target: Element, button: HTMLButtonElement): void {
+function rehideFromButton(owner: Element, target: Element, button: HTMLButtonElement): void {
   if (disposed) {
     lifecycleGuard("rehideFromButton");
     return;
   }
   button.remove();
   manualReveals.delete(target);
+  // A reveal leaves the unit's own text unchanged: on a mobile text run the
+  // re-hide control is inserted beside the unit, not inside it, so a rescan
+  // alone treats the unit as unchanged and skips it. The control would vanish
+  // and the comment would stay readable. Drop the stored state so the unit is
+  // classified and hidden again.
+  itemStates.delete(owner);
+  if (owner !== target) itemStates.delete(target);
   scan();
 }
 
@@ -850,7 +857,7 @@ function revealFromButton(owner: Element, target: Element): void {
       rehideBtn.className = "tathabbut-rehide";
       rehideBtn.textContent = strings.rehideLabel;
       rehideBtn.setAttribute("aria-label", strings.rehideLabel);
-      rehideBtn.addEventListener("click", () => rehideFromButton(target, rehideBtn), { once: true });
+      rehideBtn.addEventListener("click", () => rehideFromButton(owner, target, rehideBtn), { once: true });
       target.insertAdjacentElement("afterend", rehideBtn);
     }
   }

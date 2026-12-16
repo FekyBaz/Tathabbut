@@ -202,6 +202,21 @@ def main():
             report["afterRevealHiddenCount"] = page.locator(".tathabbut-hidden").count()
             check("reveal-works", True, page.locator(".tathabbut-rehide").count() >= 1)
             page.screenshot(path=str(out / (args.tag + "-after-reveal.png")), full_page=True)
+
+            # The re-hide control must put the item back, not just disappear. A
+            # mobile text run is its own unit, so the reveal leaves its text
+            # unchanged and a rescan alone would skip it.
+            rehide = page.locator(".tathabbut-rehide").first
+            if rehide.count() > 0:
+                rehide.click()
+                page.wait_for_timeout(600)
+                report["afterRehideHiddenCount"] = page.locator(".tathabbut-hidden").count()
+                check("rehide-works", True, report["afterRehideHiddenCount"] > report["afterRevealHiddenCount"],
+                      "hidden after reveal=%s, after re-hide=%s" % (
+                          report["afterRevealHiddenCount"], report["afterRehideHiddenCount"]))
+                page.screenshot(path=str(out / (args.tag + "-after-rehide.png")), full_page=True)
+            else:
+                check("rehide-works", True, False, "no re-hide control found")
         else:
             check("reveal-works", True, False, "no reveal control found")
 
