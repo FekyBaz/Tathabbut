@@ -2407,3 +2407,131 @@ describe("surface probe", () => {
     console.log("SURFACE " + JSON.stringify({ name: _name, hidden: el.classList.contains("tathabbut-hidden") }));
   });
 });
+
+// A mobile row that renders the same text twice: once visibly and once in an
+// aria-hidden copy, which is the shape a real m.facebook.com capture shows.
+function duplicateRow(rowId: string, visibleId: string, text: string, copyId: string, copyText: string): string {
+  return (
+    '<div class="m bg-s3" data-type="container" data-mcomponent="MContainer" id="' + rowId + '">' +
+    '<div data-mcomponent="ServerTextArea" data-type="text" class="m">' +
+    '<div class="native-text rslh" id="' + visibleId + '"><span class="f1">' + text + "</span></div>" +
+    "</div>" +
+    '<div data-mcomponent="ServerTextArea" data-type="text" class="m" aria-hidden="true" id="' + copyId + '">' +
+    '<div class="native-text rslh" id="' + copyId + '-leaf"><span class="f1">' + copyText + "</span></div>" +
+    "</div>" +
+    "</div>"
+  );
+}
+
+describe("mobile duplicate render", () => {
+  it("collapses the aria-hidden copy of a hidden mobile text run", async () => {
+    document.body.innerHTML = mobileShell(
+      duplicateRow("row-dup", "dup-visible", "You are an idiot", "dup-copy-area", "You are an idiot")
+    );
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("dup-visible"))).toBe(true));
+
+    expect(byId("dup-copy-area").classList.contains("tathabbut-hidden-copy")).toBe(true);
+    expect(byId("dup-copy-area").getAttribute("data-tathabbut-copy")).toBe("true");
+    // The copy carries no notice of its own: one hidden item, one control set.
+    expect(revealButtons(byId("dup-copy-area"))).toBe(0);
+    expect(revealButtons(byId("dup-visible"))).toBe(1);
+  });
+
+  it("restores the copy when the hidden item is revealed", async () => {
+    document.body.innerHTML = mobileShell(
+      duplicateRow("row-dup-2", "dup-visible-2", "You are an idiot", "dup-copy-area-2", "You are an idiot")
+    );
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("dup-visible-2"))).toBe(true));
+    expect(byId("dup-copy-area-2").classList.contains("tathabbut-hidden-copy")).toBe(true);
+
+    (byId("dup-visible-2").querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+
+    expect(byId("dup-copy-area-2").classList.contains("tathabbut-hidden-copy")).toBe(false);
+    expect(byId("dup-copy-area-2").hasAttribute("data-tathabbut-copy")).toBe(false);
+  });
+
+  it("leaves a same-row copy of different text alone", async () => {
+    document.body.innerHTML = mobileShell(
+      duplicateRow("row-dup-3", "dup-visible-3", "You are an idiot", "dup-other-area", "Thanks for the update.")
+    );
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("dup-visible-3"))).toBe(true));
+
+    expect(byId("dup-other-area").classList.contains("tathabbut-hidden-copy")).toBe(false);
+  });
+});
+
+describe("mobile duplicate render guard", () => {
+  it("does not collapse a visible sibling that happens to share the words", async () => {
+    document.body.innerHTML = mobileShell(
+      '<div class="m bg-s3" data-type="container" data-mcomponent="MContainer" id="row-shared">' +
+      '<div data-mcomponent="ServerTextArea" data-type="text" class="m">' +
+      '<div class="native-text rslh" id="shared-a"><span class="f1">You are an idiot</span></div>' +
+      "</div>" +
+      '<div data-mcomponent="ServerTextArea" data-type="text" class="m" id="shared-b-area">' +
+      '<div class="native-text rslh" id="shared-b"><span class="f1">You are an idiot</span></div>' +
+      "</div>" +
+      "</div>"
+    );
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("shared-a"))).toBe(true));
+
+    // The second visible copy is its own unit with its own control, never a
+    // collapsed copy of the first.
+    expect(byId("shared-b-area").classList.contains("tathabbut-hidden-copy")).toBe(false);
+    await vi.waitFor(() => expect(isHidden(byId("shared-b"))).toBe(true));
+    expect(revealButtons(byId("shared-b"))).toBe(1);
+  });
+});
+
+describe("mobile duplicate render claims", () => {
+  it("keeps a shared copy collapsed until the last hidden unit is revealed", async () => {
+    document.body.innerHTML = mobileShell(
+      '<div class="m bg-s3" data-mcomponent="MContainer" id="row-two">' +
+      '<div data-type="text" data-mcomponent="ServerTextArea" class="m">' +
+      '<div class="native-text rslh" id="two-a"><span class="f1">You are an idiot</span></div>' +
+      "</div>" +
+      '<div data-type="text" data-mcomponent="ServerTextArea" class="m">' +
+      '<div class="native-text rslh" id="two-b"><span class="f1">You are an idiot</span></div>' +
+      "</div>" +
+      '<div data-type="text" data-mcomponent="ServerTextArea" class="m" aria-hidden="true" id="two-copy">' +
+      '<div class="native-text rslh"><span class="f1">You are an idiot</span></div>' +
+      "</div>" +
+      "</div>"
+    );
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("two-a"))).toBe(true));
+    await vi.waitFor(() => expect(isHidden(byId("two-b"))).toBe(true));
+    await vi.waitFor(() => expect(byId("two-copy").classList.contains("tathabbut-hidden-copy")).toBe(true));
+
+    (byId("two-a").querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    await settle();
+    // The other hidden unit still needs the copy collapsed.
+    expect(byId("two-copy").classList.contains("tathabbut-hidden-copy")).toBe(true);
+
+    (byId("two-b").querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    await settle();
+    expect(byId("two-copy").classList.contains("tathabbut-hidden-copy")).toBe(false);
+    expect(byId("two-copy").hasAttribute("data-tathabbut-copy-claims")).toBe(false);
+  });
+
+  it("does not stack a second claim when the same unit is hidden again", async () => {
+    document.body.innerHTML = mobileShell(
+      duplicateRow("row-twice", "twice-visible", "You are an idiot", "twice-copy", "You are an idiot")
+    );
+    const content = await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("twice-visible"))).toBe(true));
+    expect(byId("twice-copy").getAttribute("data-tathabbut-copy-claims")).toBe("1");
+
+    // A second application for the same unit, as a re-hide would do.
+    content.applyResult(byId("twice-visible"), classifyLocally("You are an idiot"));
+    await settle();
+    expect(byId("twice-copy").getAttribute("data-tathabbut-copy-claims")).toBe("1");
+
+    (byId("twice-visible").querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    await settle();
+    expect(byId("twice-copy").classList.contains("tathabbut-hidden-copy")).toBe(false);
+  });
+});
