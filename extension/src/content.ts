@@ -35,6 +35,9 @@ const SUPPRESSED_CONTEXTS: ReadonlyArray<readonly [string, string]> = [
   ["aria-hidden", '[aria-hidden="true"]']
 ];
 const HIDDEN_CLASS = "tathabbut-hidden";
+// A second, aria-hidden render of text that is already hidden through its
+// visible twin. Collapsed without controls; see hideSameTextCopies().
+const HIDDEN_COPY_CLASS = "tathabbut-hidden-copy";
 const MAX_TEXT_LENGTH = 4000;
 const MAX_QUEUED_ITEMS = 200;
 let settings: UserSettings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories] };
@@ -404,6 +407,78 @@ function textForUnit(element: Element): string {
   );
 }
 
+// Facebook's mobile web renders a second, aria-hidden copy of a text run beside
+// the visible one, and puts the accessible label on the interactive container
+// instead. Discovery suppresses that copy as decorative, so hiding the visible
+// twin left the same words readable next to the hide notice: on a phone the
+// filter looked like it had done nothing. A hide now collapses the aria-hidden
+// copies of the same text and reveal restores them.
+//
+// Only aria-hidden copies are collapsed. A visible sibling with the same words is
+// a separate item that discovery evaluates on its own, and short Arabic phrases
+// collide too easily to hide by text alone.
+const hiddenCopies = new WeakMap<Element, Element[]>();
+// One copy can be claimed by more than one hidden unit; it stays collapsed until
+// the last claimant is revealed.
+const copyClaims = new Map<Element, number>();
+// The walk outward stops before it reaches a container that spans several items,
+// so a copy in a neighbouring post is never taken for this one's.
+const MAX_COPY_WALK_DEPTH = 8;
+const MAX_COPY_WALK_LEAVES = 12;
+
+function ariaHiddenCopyAreas(target: Element, text: string): Element[] {
+  const areas: Element[] = [];
+  let node: Element | null = target.parentElement;
+  for (let depth = 0; node !== null && depth < MAX_COPY_WALK_DEPTH; depth += 1) {
+    const leaves = Array.from(node.querySelectorAll(".native-text, " + SERVER_TEXT_SELECTOR));
+    if (leaves.length > MAX_COPY_WALK_LEAVES) break;
+    for (const leaf of leaves) {
+      if (leaf.contains(target) || target.contains(leaf)) continue;
+      if (leaf.closest('[aria-hidden="true"]') === null) continue;
+      // A copy inside another hidden unit is already collapsed by that unit's
+      // own presentation; tagging it here would make that unit's reveal control
+      // unreachable.
+      if (leaf.closest("." + HIDDEN_CLASS) !== null) continue;
+      if (readText(leaf, true) !== text) continue;
+      const area = leaf.closest(SERVER_TEXT_SELECTOR) ?? leaf;
+      if (!areas.includes(area)) areas.push(area);
+    }
+    if (areas.length > 0) break;
+    node = node.parentElement;
+  }
+  return areas;
+}
+
+function hideSameTextCopies(target: Element): void {
+  if (unitSource.get(target) !== "ssr") return;
+  const text = textForUnit(target);
+  if (text === "") return;
+  const areas = ariaHiddenCopyAreas(target, text);
+  if (areas.length === 0) return;
+  for (const area of areas) {
+    copyClaims.set(area, (copyClaims.get(area) ?? 0) + 1);
+    area.classList.add(HIDDEN_COPY_CLASS);
+    area.setAttribute("data-tathabbut-copy", "true");
+  }
+  hiddenCopies.set(target, areas);
+}
+
+function releaseCopies(target: Element): void {
+  const copies = hiddenCopies.get(target);
+  if (copies === undefined) return;
+  hiddenCopies.delete(target);
+  for (const copy of copies) {
+    const claims = (copyClaims.get(copy) ?? 1) - 1;
+    if (claims > 0) {
+      copyClaims.set(copy, claims);
+      continue;
+    }
+    copyClaims.delete(copy);
+    copy.classList.remove(HIDDEN_COPY_CLASS);
+    copy.removeAttribute("data-tathabbut-copy");
+  }
+}
+
 function isStandaloneTextBlock(element: Element): boolean {
   return element.matches(STANDALONE_TEXT_SELECTOR) &&
     !element.closest(ARTICLE_SELECTOR) &&
@@ -697,6 +772,7 @@ function releaseHiddenTarget(owner: Element, target: Element, userInitiated: boo
   hiddenTarget.delete(owner);
   if (hiddenOwner.get(target) === owner) hiddenOwner.delete(target);
   clearHiddenPresentation(target);
+  releaseCopies(target);
 }
 
 // Facebook may re-render attributes independently of child nodes. Treat the
@@ -994,6 +1070,9 @@ export function applyResult(element: Element, result: Classification, candidateI
       hiddenTarget.set(element, target);
       hiddenOwner.set(target, element);
     }
+    // Ownership is recorded before the copies are claimed, so a reveal of this
+    // unit can always find and release them.
+    hideSameTextCopies(target);
     debugLog("hide", { candidateId, stage: "reused", controlsBefore,
       duplicateControlsRemoved: Math.max(0, controlsBefore - 2),
       controlsAfter: target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback").length });
@@ -1056,6 +1135,9 @@ export function applyResult(element: Element, result: Classification, candidateI
     } catch {
       // Best-effort cleanup only.
     }
+    // A hide that failed must not leave the aria-hidden copy collapsed with no
+    // control that can restore it.
+    releaseCopies(target);
     stats.hideFailed += 1;
     stats.lastReason = "hide-failed";
     void persistStatus(true);
@@ -1074,6 +1156,7 @@ export function applyResult(element: Element, result: Classification, candidateI
   }
   hiddenTarget.set(element, target);
   hiddenOwner.set(target, element);
+  hideSameTextCopies(target);
   if (noise) {
     stats.noiseHidden += 1;
   } else {
@@ -1141,6 +1224,7 @@ export function evaluate(element: Element, trigger: "scan" | "mutation" = "scan"
   const detachedTarget = hiddenTarget.get(element);
   if (detachedTarget !== undefined && !detachedTarget.isConnected) {
     clearHiddenPresentation(detachedTarget);
+    releaseCopies(detachedTarget);
     hiddenTarget.delete(element);
     if (hiddenOwner.get(detachedTarget) === element) hiddenOwner.delete(detachedTarget);
     itemStates.delete(element);

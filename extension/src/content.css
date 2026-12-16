@@ -107,6 +107,33 @@
   outline-offset: 2px;
 }
 .tathabbut-hidden-text { display: inline; }
+/* A second, aria-hidden render of text that is already hidden through its
+   visible twin (mobile MWeb). Collapsed with no controls of its own. */
+.tathabbut-hidden-copy { display: none !important; }
+
+/* Phone widths: the default control is 21px tall, which is below a comfortable
+   touch target, and the verdict row does not fit one line. */
+@media (max-width: 480px) {
+  .tathabbut-reveal,
+  .tathabbut-rehide,
+  .tathabbut-feedback-btn {
+    min-height: 32px;
+    padding: 6px 14px;
+    font-size: 13px;
+  }
+  .tathabbut-notice {
+    font-size: 13px;
+    line-height: 1.4;
+    margin: 4px 0;
+  }
+  .tathabbut-feedback {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .tathabbut-feedback-prompt {
+    white-space: normal;
+  }
+}
 
 /* Local verdict on a hide: two small buttons beside the reveal control. */
 .tathabbut-feedback {

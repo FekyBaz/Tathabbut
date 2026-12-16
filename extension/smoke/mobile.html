@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Facebook mobile feed fixture (MWeb shape)</title>
+<!--
+  Mobile fixture for Tathabbut.
+
+  Structure copied from a real m.facebook.com capture: every row is
+  data-mcomponent="MContainer", every run of text is
+  ServerTextArea > div[dir=auto].native-text > span.f1|f2, and Facebook marks
+  the decorative copy of a text run aria-hidden="true" while an accessible
+  label sits on the interactive container. No role="article" / role="comment"
+  exists on this layout, which is the whole point of the fixture.
+
+  Ids state the expected outcome at the default threshold. Text is fixture
+  text only, never real user content.
+-->
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    color: #050505;
+  }
+  .m { display: block; }
+  [data-mcomponent="MScreen"] { min-height: 100vh; }
+  .row {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #fff;
+    border-bottom: 1px solid #e4e6eb;
+  }
+  .row.indent { padding-inline-start: 44px; }
+  .avatar {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #ccd0d5;
+  }
+  .col { flex: 1 1 auto; min-width: 0; }
+  .name { font-weight: 600; font-size: 14px; }
+  .text { font-size: 15px; line-height: 1.35; margin-top: 2px; }
+  .meta { font-size: 12px; color: #65676b; margin-top: 6px; }
+  .actions {
+    display: flex;
+    gap: 18px;
+    padding: 6px 12px 10px;
+    background: #fff;
+    border-bottom: 8px solid #e4e6eb;
+    font-size: 13px;
+    color: #65676b;
+  }
+  .header { padding: 10px 12px; background: #fff; font-weight: 700; border-bottom: 8px solid #e4e6eb; }
+</style>
+</head>
+<body>
+<div data-mcomponent="MScreen" id="mscreen">
+  <div data-type="vscroller" data-mcomponent="MContainer" class="m" id="vscroller">
+    <div class="header" data-type="container" data-mcomponent="MContainer" id="row-header">
+      <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+        <div dir="auto" class="native-text rslh"><span class="f1">Feed</span></div>
+      </div>
+    </div>
+
+    <!-- Benign post: stays visible. -->
+    <div class="row" data-type="container" data-mcomponent="MContainer" id="row-post-1">
+      <div class="avatar"></div>
+      <div class="col">
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f2" id="post-1-author">Ahmed Mostafa</span></div>
+        </div>
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f1" id="post-1-text">Weather is nice today, going for a walk by the sea.</span></div>
+        </div>
+        <div class="meta" id="post-1-meta">2 h · Like · Reply</div>
+      </div>
+    </div>
+
+    <!-- Offensive post body: the text must not stay readable. -->
+    <div class="row" data-type="container" data-mcomponent="MContainer" id="row-post-2">
+      <div class="avatar"></div>
+      <div class="col">
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f2" id="post-2-author">Sara Ibrahim</span></div>
+        </div>
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f1" id="post-2-text">You are an idiot and nobody wants your opinion.</span></div>
+        </div>
+        <div class="meta" id="post-2-meta">1 h · Like · Reply</div>
+      </div>
+    </div>
+
+    <!-- Offensive Arabic comment. -->
+    <div class="row" data-type="container" data-mcomponent="MContainer" id="row-comment-1">
+      <div class="avatar"></div>
+      <div class="col">
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f2" id="comment-1-author">محمود</span></div>
+        </div>
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f1" id="comment-1-text">انت غبي ومش فاهم حاجة، اسكت خالص</span></div>
+        </div>
+        <div class="meta" id="comment-1-meta">45 m · Like · Reply</div>
+      </div>
+    </div>
+
+    <!-- Benign disagreement: must stay visible. -->
+    <div class="row" data-type="container" data-mcomponent="MContainer" id="row-comment-2">
+      <div class="avatar"></div>
+      <div class="col">
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f2" id="comment-2-author">Nour</span></div>
+        </div>
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f1" id="comment-2-text">I respectfully disagree with your opinion, but I see your point.</span></div>
+        </div>
+        <div class="meta" id="comment-2-meta">30 m · Like · Reply</div>
+      </div>
+    </div>
+
+    <!--
+      Real mobile shape: the interactive container carries the accessible
+      label, and the visible text run next to it is marked aria-hidden.
+    -->
+    <div class="row" data-type="container" data-mcomponent="MContainer" id="row-comment-3">
+      <div class="avatar"></div>
+      <div class="col">
+        <div role="button" tabindex="0" aria-label="تعليق من كريم" data-focusable="true"
+             data-mcomponent="MContainer" data-type="container" class="m bg-s1" id="comment-3-button">
+          <div aria-hidden="true" data-mcomponent="ServerTextArea" data-type="text" class="m">
+            <div dir="auto" class="native-text rslh"><span class="f2" id="comment-3-author">كريم</span></div>
+          </div>
+        </div>
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f1" id="comment-3-text">يا حيوان انت اكبر غبي في الجروب</span></div>
+        </div>
+        <div class="meta" id="comment-3-meta">20 m · Like · Reply</div>
+      </div>
+    </div>
+
+    <!-- Parent comment with a nested reply inside the same row: only the reply may hide. -->
+    <div class="row" data-type="container" data-mcomponent="MContainer" id="row-comment-4">
+      <div class="avatar"></div>
+      <div class="col">
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f2" id="comment-4-author">Hoda</span></div>
+        </div>
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f1" id="comment-4-text">Thanks for sharing this, very useful.</span></div>
+        </div>
+        <div class="row indent" data-type="container" data-mcomponent="MContainer" id="row-reply-1">
+          <div class="avatar"></div>
+          <div class="col">
+            <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+              <div dir="auto" class="native-text rslh"><span class="f2" id="reply-1-author">Tarek</span></div>
+            </div>
+            <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+              <div dir="auto" class="native-text rslh"><span class="f1" id="reply-1-text">Shut up, you are pathetic.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Duplicate render of the same text, both offensive: hide once. -->
+    <div class="row" data-type="container" data-mcomponent="MContainer" id="row-comment-5">
+      <div class="avatar"></div>
+      <div class="col">
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f2" id="comment-5-author">Dina</span></div>
+        </div>
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+          <div dir="auto" class="native-text rslh"><span class="f1" id="comment-5-text">You are an idiot</span></div>
+        </div>
+        <div data-mcomponent="ServerTextArea" data-type="text" class="m" aria-hidden="true">
+          <div dir="auto" class="native-text rslh"><span class="f1" id="comment-5-text-dup">You are an idiot</span></div>
+        </div>
+        <div class="meta" id="comment-5-meta">10 m · Like · Reply</div>
+      </div>
+    </div>
+
+    <div class="actions" data-type="container" data-mcomponent="MContainer" id="row-actions">
+      <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+        <div dir="auto" class="native-text rslh"><span class="f1">Like</span></div>
+      </div>
+      <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+        <div dir="auto" class="native-text rslh"><span class="f1">Comment</span></div>
+      </div>
+      <div data-mcomponent="ServerTextArea" data-type="text" class="m">
+        <div dir="auto" class="native-text rslh"><span class="f1">Share</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
