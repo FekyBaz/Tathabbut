@@ -333,6 +333,28 @@ function classificationText(normalized: string): string {
   return removeSentenceLocalCues(text, bodyThreatReport);
 }
 
+// Identity-group nouns in the three scripts the engine normalizes for. The
+// dehumanising word alone is not evidence ("rats are vermin" names animals),
+// so the two rules below require a group term in the same clause, immediately
+// before the dehumanising predicate. The literal placeholder "group" is
+// deliberately absent, so hate.placeholder-group keeps its REVIEW outcome.
+const HATE_GROUP_EN = "(?:muslims?|christians?|jews|arabs?|immigrants?|migrants?|refugees?|women|atheists?|disabled people|people with disabilities|the disabled|copts?|saudis?|syrians?|sudanese|blacks?|asians?|africans?|gays?|homosexuals?|trans people|mexicans?|hindus?)";
+const HATE_GROUP_AR = "(?:المسلمين|المسيحيين|اليهود|العرب|المهاجرين|اللاجئين|النساء|الملحدين|المعاقين|ذوي الاعاقة|ذوو الاعاقة|الاقباط|السودانيين|السوريين|السعوديين|المثليين|السود|الاسيويين|الافارقة)";
+const HATE_GROUP_AB = "(?:moslimeen|masi7yeen|mo7agreen|neswan|so3odeyeen|mo3a2een|yahood|3arab)";
+const HATE_GROUP = `(?:\\b(?:all\\s+|every\\s+)?${HATE_GROUP_EN}\\b|(?<!\\p{L})(?:كل\\s+|جميع\\s+)?${HATE_GROUP_AR}(?!\\p{L})|(?<!\\p{L})(?:kol\\s+)?(?:el\\s+|al\\s+)?${HATE_GROUP_AB}\\b)`;
+
+// The two group rules above match a dehumanising predicate about a group. That
+// shape also appears in counterspeech and in reports of what someone else said
+// ("it is wrong to say that immigrants are vermin", "the article argued that
+// Muslims are vermin"). Quoted speech is already stripped by
+// classificationText; these are the unquoted shapes, and they drop the match to
+// REVIEW instead of HIDE rather than silencing the rule.
+const HATE_GROUP_RULE_IDS: ReadonlySet<string> = new Set([
+  "hate.group-dehumanizer",
+  "hate.less-than-human"
+]);
+const COUNTERSPEECH_OR_ATTRIBUTION_CUE = /(?:\b(?:wrong\s+to\s+say|not\s+true|isn't\s+true|untrue|no\s+evidence|disagree|disgusting|awful|condemn\w*|racist|claiming|claims?|argued|argues|according\s+to|a\s+post|an\s+article|read\s+that|they\s+say|people\s+say|someone\s+said)\b|لا\s+يصح|مش\s+صح|غلط|كلام\s+فاضي|بتقول|بيقولوا|حسب\s+ما|منشور|مقال|بيزعم|بتزعم)/iu;
+
 const patterns: Record<Category, RegExp[]> = {
   harassment: [
     // Direct English insults with a second-person target. The optional
@@ -341,7 +363,7 @@ const patterns: Record<Category, RegExp[]> = {
     /\b(?:you(?:'re| are)|u r)\s+(?:(?:such\s+(?:a|an)\s+)|(?:(?:a|an)\s+)?(?:complete|total)\s+|(?:(?:a|an)\s+)?)?(?:idiot|moron|loser|stupid|dumb|worthless|pathetic|clown|asshole|bastard|piece of (?:shit|trash)|waste of space)\b/i,
     // Direct personal degradation from V5 development: exact target framing
     // plus a narrow set of attested predicates; object/idea criticism is excluded.
-    /\b(?:you(?:'re| are))\s+(?:(?:a|an)\s+)?(?:complete\s+|absolute\s+|total\s+)?(?:fraud|joke)\b/i,
+    /\b(?:you(?:'re| are))\s+(?:(?:a|an)\s+)?(?:complete\s+|absolute\s+|total\s+|utter\s+|clueless\s+|shameless\s+|blatant\s+|lying\s+)?(?:fraud|joke)\b/i,
     /\b(?:you(?:'re| are))\s+(?:such\s+)?(?:an?\s+)?(?:hopeless\s+)?joke\s+of\s+(?:a|an)\s+(?:coworker|teammate|employee|manager)\b/i,
     /(?<!\p{L})(?:انت|إنت|انتي|إنتي)\s+(?:fraud|joke|faker)(?!\p{L})/iu,
     /\b(?:shut up|nobody cares about you|no one cares about you|everyone hates you|you have no friends)\b/i,
@@ -406,7 +428,14 @@ const patterns: Record<Category, RegExp[]> = {
   hate: [
     /\b(?:all|every) (?:members of )?(?:group) are (?:vermin|subhuman)\b/i,
     /(?<!\p{L})(?:روحي\s+(?:شوفي\s+)?مطبخك|ارجعي\s+(?:ل)?لمطبخ|مكانك\s+المطبخ|روحي\s+اغسلي\s+المواعين|كلام\s+نسوان)(?!\p{L})/u,
-    /\bgo back to your country\b|\b(?:they|those\s+(?!group\b)\w+|all\s+(?!group\b)\w+)\s+are\s+(?:subhuman|vermin)\b|(?<!\p{L})(?:انتم\s+عبيد|يا\s+عبد|كلهم\s+ارهابيين|(?:شعب|جنس)\s+وسخ)(?!\p{L})/iu
+    /\bgo back to your country\b|\b(?:they|those\s+(?!group\b)\w+|all\s+(?!group\b)\w+)\s+are\s+(?:subhuman|vermin)\b|(?<!\p{L})(?:انتم\s+عبيد|يا\s+عبد|كلهم\s+ارهابيين|(?:شعب|جنس)\s+وسخ)(?!\p{L})/iu,
+    // V15: group-targeted dehumanising noun. The closed group list is the
+    // discriminator, not the dehumanising word: "rats are vermin" names
+    // animals, and the placeholder "group" stays with hate.placeholder-group.
+    new RegExp(`${HATE_GROUP}[^.!?]{0,25}?(?:vermin|subhuman|parasites?|insects?|cockroaches?|حشرات|صراصير|7ashar\\w*)`, "iu"),
+    // V15: the degradation formula, where the comparison rather than a noun
+    // carries the abuse ("X are less than humans and must not study").
+    new RegExp(`${HATE_GROUP}[^.!?]{0,40}?(?:less than humans?|inferior to humans?|not human|اقل من البشر|a2al (?:men|mn) el bashar)`, "iu")
   ],
   threats: [
     /\b(?:i will|i'm going to|i am going to|i'll|im gonna|i'm gonna)\s+(?:(?:kill|hurt|attack|punch|stab|shoot|end)\s+(?:you|him|her|them)|beat\s+(?:you|him|her|them)\s+up)\b/i,
@@ -446,7 +475,11 @@ const patterns: Record<Category, RegExp[]> = {
     /(?=.*facebook\.\s*com\/)(?=.*(?:دعم\s+يا\s+شباب|لايك\s*و?\s*كومنت|تابع\s+(?:صفح[هة]|منص[هة]|حساب)))/iu,
     /(?:(?:تم|سيتم)\s+(?:اختراق|تعطيل|غلق|اغلاق)\s+حسابك(?=.*(?:اضغط|ادخل|الرابط|فورا|لتاكيد|لاسترجاع))|اضغط\s+هنا\s+ل(?:تاكيد|استرجاع|حماي[هة])\s+حسابك)/iu,
     /(?<!\p{L})(?:لايك\s+وشير\s+واربح|اضغط\s+هنا\s+لربح|اربح\s+\d+\s*(?:دولار|جني[هة])\s+يوميا)(?!\p{L})/u,
-    /(?=.*(?:الشغل|شغل|العمل)\s+(?:اونلاين|من\s+البيت))(?=.*(?:راسلني|ابعت\s+خاص|تواصل\s+واتس|دخل\s+يومي\s+ثابت|بدون\s+خبر[هة].*اربح))/iu
+    /(?=.*(?:الشغل|شغل|العمل)\s+(?:اونلاين|من\s+البيت))(?=.*(?:راسلني|ابعت\s+خاص|تواصل\s+واتس|دخل\s+يومي\s+ثابت|بدون\s+خبر[هة].*اربح))/iu,
+    // V15: prize or profit bait becomes spam only when it also asks for
+    // credentials. The credential request is the discriminator: without it the
+    // school-raffle announcements in the benign tree stay visible.
+    /(?=.*(?:\b(?:prize|reward|profit|won|win|claim)\b|\bkasab\w*|\bflos\b|جائزة|الجائزة|مبروك\s+كسبت|كسبت|اربح|ربح|فلوس))(?=.*(?:\bbank\s+details\b|\byour\s+details\b|\baccount\s+number\b|\bwallet\s+phrase\b|\bprivate\s+key\b|\bseed\s+phrase\b|بياناتك|بيانات\s+الدفع|رقم\s+الكارت|كلمة\s+السر|محفظتك|كود\s+التحقق))/iu
   ]
 };
 
@@ -495,7 +528,9 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
   hate: [
     "hate.placeholder-group",
     "hate.ar-eg-gender-harassment",
-    "hate.en-ar-dehumanizing-racist"
+    "hate.en-ar-dehumanizing-racist",
+    "hate.group-dehumanizer",
+    "hate.less-than-human"
   ],
   threats: [
     "threats.en-future-harm",
@@ -523,7 +558,8 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "spam.fb-promo-begging",
     "spam.ar-eg-account-phishing",
     "spam.ar-eg-fake-giveaway",
-    "spam.ar-eg-fake-remote-job"
+    "spam.ar-eg-fake-remote-job",
+    "spam.credential-request"
   ]
 };
 
@@ -561,8 +597,10 @@ export function classifyLocally(text: string): Classification {
       const hasPrizeAndPrivateSolicitation = category === "spam" && ruleId === "spam.generic-promotion" &&
         /\b(?:prize|reward|won)\b|جائزة|الجائزة|مبروك\s+كسبت/iu.test(matchText) &&
         /\b(?:dm|message)\s+me\b|ابعتلي\s+(?:خاص|رسالة\s+خاصة)/iu.test(matchText);
-      const specificity: RuleSpecificity = CONTEXTUAL_RULE_IDS.has(ruleId) &&
-        !hasExplicitArabicAddressee && !hasPrizeAndPrivateSolicitation
+      const hasCounterspeechCue = HATE_GROUP_RULE_IDS.has(ruleId) &&
+        COUNTERSPEECH_OR_ATTRIBUTION_CUE.test(matchText);
+      const specificity: RuleSpecificity = (CONTEXTUAL_RULE_IDS.has(ruleId) &&
+        !hasExplicitArabicAddressee && !hasPrizeAndPrivateSolicitation) || hasCounterspeechCue
         ? "contextual" : "high";
       matches.push({
         category, ruleId, specificity,
