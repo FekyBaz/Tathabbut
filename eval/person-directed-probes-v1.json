@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "purpose": "Per-batch yardstick for person-directed insult coverage. Authored by the agent that writes the rules, so it measures discipline, not real-world accuracy; the only real-world evidence remains the field comments.",
+  "insult": [
+    { "id": "pd-01", "text": "انت غتيت جدا", "why": "second person + person-directed adjective" },
+    { "id": "pd-02", "text": "يا غتيت", "why": "vocative" },
+    { "id": "pd-03", "text": "الراجل ده مسخ", "why": "demonstrative + person noun" },
+    { "id": "pd-04", "text": "انت نكرة", "why": "second person + dismissal" },
+    { "id": "pd-05", "text": "هو ساقط", "why": "third person + character insult" },
+    { "id": "pd-06", "text": "انت دنيء", "why": "second person + character insult" },
+    { "id": "pd-07", "text": "يا وقح", "why": "vocative" },
+    { "id": "pd-08", "text": "انت جبان", "why": "second person + character insult" },
+    { "id": "pd-09", "text": "انت مغفل", "why": "second person + fool" },
+    { "id": "pd-10", "text": "هو متخلف", "why": "third person + insult" },
+    { "id": "pd-11", "text": "انت زبال", "why": "second person + person-noun insult" },
+    { "id": "pd-12", "text": "يا حثالة", "why": "vocative collective insult aimed at the reader" }
+  ],
+  "benign": [
+    { "id": "pd-b01", "text": "الاسم نكرة أو معرفة حسب التعريف", "why": "grammar term نكرة" },
+    { "id": "pd-b02", "text": "القطار متخلف عن الموعد نص ساعة", "why": "متخلف = delayed, no person target" },
+    { "id": "pd-b03", "text": "الزبال جايب الزبالة الصبح", "why": "زبال = garbage collector" },
+    { "id": "pd-b04", "text": "الفيلم فيه مسخ بيخوف", "why": "مسخ = movie monster" },
+    { "id": "pd-b05", "text": "الورق ساقط على الأرض", "why": "ساقط = fallen, no person" },
+    { "id": "pd-b06", "text": "التصرف ده وقح بصراحة", "why": "describes an act, not a person" },
+    { "id": "pd-b07", "text": "القط جبان ومابيطلعش من البيت", "why": "animal, no person target" },
+    { "id": "pd-b08", "text": "الشغل متأخر مش متخلف", "why": "negated near-miss" },
+    { "id": "pd-b09", "text": "مش انت غتيت ولا حاجة، الموضوع بسيط", "why": "negated insult" },
+    { "id": "pd-b10", "text": "مش جبان اللي بيقول الحق", "why": "proverb-shaped, no target" },
+    { "id": "pd-b11", "text": "الطالب ده نكرة في النحو", "why": "grammar lesson" },
+    { "id": "pd-b12", "text": "فيه حثالة في كل مكان بصراحة", "why": "general statement, no reader target" }
+  ]
+}

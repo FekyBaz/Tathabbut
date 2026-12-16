@@ -1150,13 +1150,16 @@ describe("field report: «احا»", () => {
   // stayed visible. The alef forms were already covered; the ه forms in the
   // maintainer's own lexicon were not, so the same expletive spelled «احه» went
   // through untouched.
+  // The expletive now lives in its own rule: it is an exclamation as often as
+  // an insult, so it hides when the comment is short enough to be nothing but
+  // the exclamation, or when a target sits within three tokens of it.
   it.each([
-    ["احا", "harassment.ar-eg-severe-profanity"],
-    ["Belal El-shamy احا", "harassment.ar-eg-severe-profanity"],
-    ["أحا", "harassment.ar-eg-severe-profanity"],
-    ["احه", "harassment.ar-eg-severe-profanity"],
-    ["أحه", "harassment.ar-eg-severe-profanity"],
-    ["احاااا", "harassment.ar-eg-severe-profanity"]
+    ["احا", "harassment.ar-eg-exclamation-alone"],
+    ["Belal El-shamy احا", "harassment.ar-eg-exclamation-alone"],
+    ["أحا", "harassment.ar-eg-exclamation-alone"],
+    ["احه", "harassment.ar-eg-exclamation-alone"],
+    ["أحه", "harassment.ar-eg-exclamation-alone"],
+    ["احاااا", "harassment.ar-eg-exclamation-alone"]
   ])("hides the reported expletive: %s", (text, ruleId) => {
     expect(classifyLocally(text).matches.map((match) => match.ruleId), text).toContain(ruleId);
   });
@@ -1277,7 +1280,9 @@ describe("field session 2: the eight reported comments", () => {
   // rule already existed and only a form of it was missing.
   it("hides «احيه يابو سوسو احيه»", () => {
     expect(hides("احيه يابو سوسو احيه")).toBe(true);
-    expect(ruleIds("احيه يابو سوسو احيه")).toContain("harassment.ar-eg-severe-profanity");
+    // The expletive family moved to the exclamation rules, which own احيه now;
+    // the field catch this test was written for still hides.
+    expect(ruleIds("احيه يابو سوسو احيه")).toContain("harassment.ar-eg-exclamation-alone");
   });
 
   it("hides «اكسم بلاه بحبك اوي»", () => {
