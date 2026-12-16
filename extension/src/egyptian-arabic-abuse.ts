@@ -234,7 +234,22 @@ const TARGETED_EGYPTIAN_INSULT_LIST = [
   // ("هو مستفز الفيديو ده" describes the video). The closed adverb list keeps
   // the person forms ("هو مستفز", "انت مستفز جدا").
   "مستفز[هة]?(?!\\s+(?!جدا|اوي|خالص|بشكل|فشخ)\\p{L})",
-  "رخيص[هة]?"
+  "رخيص[هة]?",
+  // Batch 1 (16 Dec): person-directed nouns and adjectives that describe a
+  // person's character or worth and were missing. They only fire inside a
+  // target frame — vocative, second person, third person — so the same words
+  // in ordinary speech stay visible: «القطار متخلف عن الموعد» is a late
+  // train, «الاسم نكرة» is grammar, «الزبال» is the garbage collector.
+  "غتيت[هة]?",
+  "مسخ[هة]?",
+  "نكرة",
+  "ساقط[هة]?",
+  "دنيء|دني[هة]?",
+  "وقح[هة]?",
+  "جبان[هة]?",
+  "مغفل[هة]?",
+  "متخلف[هة]?",
+  "زبال[هة]?"
 ];
 const TARGETED_EGYPTIAN_INSULTS = TARGETED_EGYPTIAN_INSULT_LIST.join("|");
 // Third-person «رخيص» is ordinary price/quality talk ("هي رخيصة جدا"), so that
