@@ -1238,3 +1238,33 @@ describe("mockery: a run of خ", () => {
     expect(ruleIds("هههههههه")).not.toContain("harassment.ar-eg-mockery-kha-run");
   });
 });
+
+describe("«ابن المعرض» and its variants", () => {
+  const hides = (text: string) => shouldHide(classifyLocally(text), DEFAULT_SETTINGS);
+  const ruleIds = (text: string) => classifyLocally(text).matches.map((match) => match.ruleId);
+
+  it("hides the comment it was reported in", () => {
+    const text = "انا هقوم افتح لايف ابعلي اسدالين يا بن المعرض";
+    expect(hides(text)).toBe(true);
+    expect(ruleIds(text)).toContain("harassment.ar-eg-ibn-almaarad");
+  });
+
+  it.each([
+    "ابن المعرض",
+    "يا ابن المعرض",
+    "بنت المعرض",
+    "ولاد المعرض",
+    "ولد المعرض"
+  ])("hides the variant: %s", (text) => {
+    expect(ruleIds(text)).toContain("harassment.ar-eg-ibn-almaarad");
+  });
+
+  it.each([
+    ["معرض الكتاب السنة دي كبير", "an ordinary exhibition"],
+    ["رحت المعرض امبارح", "the exhibition on its own"],
+    ["ابن المعرضة", "a longer word must not match"],
+    ["ابني بيروح المعرض", "kinship and the exhibition apart"]
+  ])("leaves %s visible (%s)", (text) => {
+    expect(ruleIds(text)).not.toContain("harassment.ar-eg-ibn-almaarad");
+  });
+});
