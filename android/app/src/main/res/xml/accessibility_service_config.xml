@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Scope is the whole battery story. packageNames means the system never delivers an event from any
+  other app, so there is no work at all while Facebook is not in front. Only the three event types
+  that change what is on screen are subscribed, and notificationTimeout throttles delivery at the
+  source before the service's own debounce.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accessibility_description"
+    android:notificationTimeout="300"
+    android:packageNames="com.facebook.katana,com.facebook.lite,com.facebook.orca"
+    android:summary="@string/accessibility_summary" />

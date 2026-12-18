@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Test fixture, CI only. It uses applicationId com.facebook.lite so that the real service's
+  packageNames filter accepts its events without weakening the shipping config. It renders a local
+  Arabic comment page in a WebView - the same mechanism Facebook Lite uses - and it has no network
+  permission and no Facebook code. Never install it next to the real Facebook Lite on a phone.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.facebook.lite">
+
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+
+    <application
+        android:allowBackup="false"
+        android:label="Facebook Lite (Tathabbut fixture)"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name="com.facebook.lite.FixtureActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

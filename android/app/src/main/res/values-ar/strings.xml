@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">تثبّت</string>
+    <string name="service_label">فلتر كومنتات تثبّت</string>
+    <string name="accessibility_summary">بيغطي الكومنتات المسيئة على فيسبوك</string>
+    <string name="accessibility_description">تثبّت بيقرا الكومنتات اللي فيسبوك بيعرضها على شاشتك، وبيغطي اللي يطابق قواعد الإساءة اللي إنت تختارها. بيشتغل بس وفيسبوك مفتوح قدامك، ومش بيخرج من تليفونك، والتطبيق مفيهوش إذن إنترنت. مفيش حاجة بتتسجل إلا لو إنت طلبت تسجيل لقطة من الشاشة.</string>
+    <string name="preview_title">معاينة على فيد تجريبي</string>
+</resources>
