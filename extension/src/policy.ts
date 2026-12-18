@@ -567,6 +567,16 @@ export function patternCount(category: Category): number {
   return patterns[category].length;
 }
 
+// Congratulation is one of the most common things written under a success post,
+// and «بهنيك عليه» contains «هنيك», which the severe-profanity token list reads as
+// the future "I will fuck you". These are the forms that carry تهنئة: the present
+// «بهنيك / بنهنيك / نهنيك / هنهنيك», and «هنيك» followed by the congratulation
+// prepositions على and بـ. They are neutralized before the rules run, so a comment
+// congratulating someone is not hidden as profanity, while «هنيك» and «هنيكك» used
+// as the profanity still match.
+export const AR_CONGRATULATION =
+  /(?<!\p{L})(?:(?:ب|بن|ن|ه)هنيك|هنيك(?=\s*(?:على|عليه|عليها|عليهم|عليهن|بال|ب(?!\p{L}))))(?:ك|ه|ها|هم|كم|كن|ي)?(?=\s|$|[،,.!?؟])/gu;
+
 export function classifyLocally(text: string): Classification {
   const normalized = normalizeForRules(text);
   const ruleText = classificationText(normalized);
@@ -584,7 +594,8 @@ export function classifyLocally(text: string): Classification {
       /(?<!\p{L})(?:مش|ما)\s+(?:(?:هقتلك|هذبحك|هضربك|هكسرك|هأذيك|هاذيك|هقتل(?:ه|ها|هم)|هضرب(?:ه|ها|هم)|هخنق(?:ها|هم|ك|ه)ش?))(?:\s+ولا\s+(?:هقتلك|هذبحك|هضربك|هكسرك|هأذيك|هاذيك|هقتل(?:ه|ها|هم)|هضرب(?:ه|ها|هم)|هخنق(?:ها|هم|ك|ه)ش?))*(?!\p{L})/gu,
       " "
     ).replace(/\b(?:ana\s+)?(?:mesh|msh)\s+(?:ha2telek|hadrabak|haksarak)\b/gi, " ");
-    const matchText = category === "threats" ? threatText : ruleText;
+    const harassmentText = ruleText.replace(AR_CONGRATULATION, " مبروك ");
+    const matchText = category === "threats" ? threatText : category === "harassment" ? harassmentText : ruleText;
     let categoryMatched = false;
     for (let index = 0; index < patterns[category].length; index += 1) {
       const pattern = patterns[category][index];
