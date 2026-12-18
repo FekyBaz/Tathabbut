@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fixture</title>
+<style>
+  /* __PAGE__, __CARD__ and __INK__ are replaced with the system theme's colours before the page is
+     loaded, so the fixture follows light and dark the way the real app does. */
+  body { font-family: sans-serif; margin: 0; background: __PAGE__; }
+  .post { background: __CARD__; margin: 12px; padding: 16px; border-radius: 12px; }
+  .author { font-weight: bold; color: __INK__; }
+  .time { color: __MUTED__; font-size: 12px; }
+  .comment { margin: 14px 0; font-size: 17px; color: __INK__; }
+  /* Real comment rows are taller than one line. Alternating heights keep both shapes in the frame:
+     a row with room for the notice, and a tight row where only the pill fits. */
+  .comment.tall { padding: 16px 0; }
+  .row { color: __MUTED__; font-size: 13px; }
+
+</style>
+</head>
+<body>
+<div class="post">
+  <div class="author">Mohamed Soliman</div>
+  <div class="time">٢ ساعة</div>
+  <div class="row">Like · Reply · Share</div>
+
+  <div class="comment" id="c1">ربنا يكرمك يا هندسة، شغل نضيف</div>
+  <div class="comment tall" id="c2">انت غبي جدا ومش فاهم حاجة</div>
+  <div class="comment" id="c3">تسلم ايدك، استمر</div>
+  <div class="comment" id="c4">هههههههههههههههههههههههه</div>
+  <div class="comment" id="c5">معلش المرة الجاية هتكون أحسن</div>
+  <div class="comment tall" id="c6">You are an idiot</div>
+</div>
+</body>
+</html>

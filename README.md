@@ -31,6 +31,15 @@ See [Privacy Policy](docs/PRIVACY.md), [Chrome Web Store Listing](docs/STORE_LIS
 
 ---
 
+## Also in this repository · أيضاً في هذا المستودع
+
+`android/` holds the Android app: an `AccessibilityService` that reads Facebook's accessibility node
+tree and covers the comments the same rules would hide. It is a separate client, not a second copy of
+the extension, and it is proven on an emulator against a fixture rather than against Facebook on a
+phone.
+
+---
+
 ## Install Unpacked · التثبيت المحلي
 
 1. Build from source below, or extract `release/tathabbut-local-rc1-0.2.0.zip`.

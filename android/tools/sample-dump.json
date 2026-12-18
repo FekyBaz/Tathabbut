@@ -1,0 +1,22 @@
+{
+  "captured_at": "2026-12-16T15:00:00+0200",
+  "package": "com.facebook.katana",
+  "screen": {"width": 1080, "height": 2400},
+  "node_count": 9,
+  "text_nodes": 6,
+  "hidden_nodes": 2,
+  "cover_count": 2,
+  "suppressed_large_nodes": 0,
+  "covers": [
+    {"bounds": [48, 620, 1032, 760], "rule": "harassment.ar-second-person-basic-insult", "reason": "rule-match"},
+    {"bounds": [48, 1180, 1032, 1240], "rule": "noise.repeated-token", "reason": "noise"}
+  ],
+  "nodes": [
+    {"i": 0, "depth": 2, "cls": "android.view.View", "text": "Like", "desc": null, "bounds": [900, 300, 1030, 360], "important": true, "action": "ALLOW", "reason": "no-rule-match", "rules": []},
+    {"i": 1, "depth": 3, "cls": "android.view.View", "text": "Mohamed Soliman", "desc": null, "bounds": [48, 560, 700, 610], "important": true, "action": "ALLOW", "reason": "no-rule-match", "rules": []},
+    {"i": 2, "depth": 3, "cls": "android.view.View", "text": "انت غبي جدا ومش فاهم حاجة", "desc": null, "bounds": [48, 620, 1032, 760], "important": true, "action": "HIDE", "reason": "rule-match", "rules": ["harassment.ar-second-person-basic-insult", "harassment.ar-second-person-insult-list"]},
+    {"i": 3, "depth": 3, "cls": "android.view.View", "text": "Reply", "desc": null, "bounds": [700, 780, 830, 840], "important": true, "action": "ALLOW", "reason": "no-rule-match", "rules": []},
+    {"i": 4, "depth": 3, "cls": "android.view.View", "text": "ربنا يكرمك يا هندسة، شغل نضيف", "desc": null, "bounds": [48, 940, 1032, 1080], "important": true, "action": "ALLOW", "reason": "no-rule-match", "rules": []},
+    {"i": 5, "depth": 3, "cls": "android.view.View", "text": "هههههههههههههههههههههههه", "desc": null, "bounds": [48, 1180, 1032, 1240], "important": true, "action": "HIDE", "reason": "noise", "rules": ["noise.repeated-token"]}
+  ]
+}

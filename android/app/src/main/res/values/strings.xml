@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tathabbut</string>
+    <string name="service_label">Tathabbut comment filter</string>
+    <string name="accessibility_summary">Covers abusive comments on Facebook</string>
+    <string name="accessibility_description">Tathabbut reads the comments Facebook shows on your screen and covers the ones that match the abuse rules you choose. It runs only while Facebook is in front, it never leaves your phone, and this app has no internet permission. Nothing is saved unless you ask it to save a dump.</string>
+    <string name="preview_title">Preview on a sample feed</string>
+</resources>
