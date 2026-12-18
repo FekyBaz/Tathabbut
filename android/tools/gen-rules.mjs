@@ -27,7 +27,11 @@ if (!fs.existsSync(path.join(srcDir, 'policy.ts'))) {
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'tathabbut-gen-'));
 for (const entry of fs.readdirSync(srcDir)) {
   if (entry.endsWith('.test.ts')) continue;
-  fs.copyFileSync(path.join(srcDir, entry), path.join(work, entry));
+  const from = path.join(srcDir, entry);
+  // Only rule sources belong in the temp copy. A directory here (a stray node_modules, say) is
+  // never a source, and copying it used to abort the generator instead of failing with a message.
+  if (!fs.statSync(from).isFile()) continue;
+  fs.copyFileSync(from, path.join(work, entry));
 }
 const policyPath = path.join(work, 'policy.ts');
 let policy = fs.readFileSync(policyPath, 'utf8');

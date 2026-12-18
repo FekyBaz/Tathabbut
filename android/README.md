@@ -13,8 +13,7 @@ tested there. It has not
 been proven against Facebook's real accessibility tree on a physical phone. Read every number in this
 directory as an emulator and fixture result, not as a field result.
 
-**Licence.** This directory carries its own terms in `LICENSE`, which are not the repository's MIT
-licence: the app is an unreleased experiment with no licence granted.
+**Licence.** MIT, the same as the repository root.
 
 ---
 

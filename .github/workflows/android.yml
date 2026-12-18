@@ -15,10 +15,18 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/android.yml'
+      - 'extension/src/policy.ts'
+      - 'extension/src/egyptian-arabic-abuse.ts'
+      - 'extension/src/vulgarity-axis.ts'
+      - 'extension/src/vulgarity-lexicon.json'
   pull_request:
     paths:
       - 'android/**'
       - '.github/workflows/android.yml'
+      - 'extension/src/policy.ts'
+      - 'extension/src/egyptian-arabic-abuse.ts'
+      - 'extension/src/vulgarity-axis.ts'
+      - 'extension/src/vulgarity-lexicon.json'
   workflow_dispatch:
 
 permissions:
@@ -33,11 +41,31 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Regenerate the rule port from the extension and fail on drift
+        # A rule change in the extension that was not regenerated into the app must fail here
+        # rather than pass silently. Every command is chained with && and the step runs under
+        # `set -euo pipefail`, so a generator that fails fails the step; it can never leave a
+        # clean tree behind and let the diff pass on nothing.
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types tools/gen-rules.mjs .. > /tmp/gen-rules.log 2>&1 \
+            || { echo "::error::gen-rules.mjs failed"; cat /tmp/gen-rules.log; exit 1; }
+          cat /tmp/gen-rules.log
+          git diff --exit-code --stat -- \
+            app/src/main/java/com/tathabbut/android/core/RulesData.java \
+            tools/corpus-expected.psv \
+            || { echo "::error::the app's rule port is out of date with extension/src; run tools/gen-rules.mjs and commit the result"; exit 1; }
       - name: Differential test against the extension engine, and tree tests
         run: |
+          set -euo pipefail
           chmod +x tools/*.sh
           ./tools/test-jvm.sh
