@@ -1,0 +1,43 @@
+name: android
+
+# The Android app's rule port has to be checked whenever the extension's rules change, so this runs
+# on android/** and on any change to this file. It is path-filtered so the extension's own CI keeps
+# its current cost and speed.
+#
+# The app's second job, the emulator run (install, bind, read, draw, dump on a real Android runtime),
+# is deliberately not wired here: it needs an AVD and roughly ten minutes per run, and it lives in
+# muradpasha2003/tathabbut-android where the app is developed. If it should run here too, copy that
+# job from that repository into this file.
+
+on:
+  push:
+    branches: [main, 'fix/**', 'feat/**']
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Android rule port and overlay geometry (desktop JVM)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Differential test against the extension engine, and tree tests
+        run: |
+          chmod +x tools/*.sh
+          ./tools/test-jvm.sh

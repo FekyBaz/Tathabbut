@@ -7,8 +7,9 @@ The rules are generated from `extension/src`, so the two share one source of tru
 duplicated work.
 
 **Where this has been proven, and where it has not.** The app has been run on an Android emulator
-against a fixture that imitates Facebook's layout: the overlay geometry, the rule port (942 of 942
-texts identical to the extension engine), the dump and the replay path are tested there. It has not
+against a fixture that imitates Facebook's layout: the overlay geometry, the rule port (checked text
+by text against the extension engine by `tools/DiffTest.java`), the dump and the replay path are
+tested there. It has not
 been proven against Facebook's real accessibility tree on a physical phone. Read every number in this
 directory as an emulator and fixture result, not as a field result.
 
@@ -74,7 +75,8 @@ answer turns into a working filter on the same install.
 
 ## Rules: one source, one verified copy
 
-`core/RulesData.java` is generated from the extension and is never edited by hand:
+`core/RulesData.java` and `tools/corpus-expected.psv` are generated from the extension and are never
+edited by hand:
 
 ```
 node --experimental-strip-types tools/gen-rules.mjs /path/to/Tathabbut
@@ -85,8 +87,14 @@ The generator copies `extension/src`, adds the exports it needs in the temp copy
 spaced-letter vocabulary and the cue connectors. It also writes `tools/corpus-expected.psv`: the real
 engine's decision for every text in the extension's `eval/` folder.
 
-`tools/DiffTest.java` runs the Java port over that file and fails on any difference. Current result:
-**942 of 942 texts identical**, including the fired rule IDs.
+`tools/DiffTest.java` runs the Java port over that file and is a gate: it exits 0 only when every
+text agrees, exits 1 and prints the disagreements otherwise, and exits 2 when it cannot run. It also
+fails when the corpus names a rule id the port does not implement, which is what happens when
+`RulesData.java` and the corpus were generated from different trees.
+
+The corpus holds 966 texts, generated from `extension/src` on `main`. The current pass or fail is
+whatever the `android` workflow reports for the commit you are looking at; do not read a number from
+this paragraph, because the paragraph cannot know it.
 
 What is duplicated: the evaluator (normalisation, excision of quoted/reported speech, scoring, policy),
 about 500 lines of Java against the TypeScript original. What is not duplicated: any rule, threshold or
