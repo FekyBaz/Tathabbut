@@ -102,6 +102,33 @@ async function loadContentModule(): Promise<typeof import("./content")> {
   return module;
 }
 
+// Preload the Ajr pool through the same module registry the content script will
+// import, so the first hide already has a cache item with a valid submission ID.
+async function loadContentModuleWithAjrCache(
+  items: Array<Record<string, unknown>>
+): Promise<typeof import("./content")> {
+  disposeActiveContent();
+  vi.resetModules();
+  const chromeApi = (globalThis as unknown as {
+    chrome: { storage: { local: { get: ReturnType<typeof vi.fn> } } };
+  }).chrome;
+  chromeApi.storage.local.get.mockImplementation(async (keys: unknown) => {
+    const names = typeof keys === "string" ? [keys] : (Array.isArray(keys) ? (keys as string[]) : []);
+    const out: Record<string, unknown> = {};
+    for (const name of names) {
+      if (name === DEBUG_FLAG_KEY) out[name] = storedDebug;
+      if (name === "ajrCachedItems") out[name] = items;
+      if (name === "ajrCachedAt") out[name] = Date.now();
+    }
+    return out;
+  });
+  const ajr = await import("./ajr");
+  await ajr.prefetchAjrPool();
+  const module = await import("./content");
+  activeContent = module;
+  return module;
+}
+
 function byId(id: string): HTMLElement {
   const element = document.getElementById(id);
   if (!element) throw new Error("missing fixture element: " + id);
@@ -2556,5 +2583,174 @@ describe("mobile duplicate render claims", () => {
     (byId("twice-visible").querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
     await settle();
     expect(byId("twice-copy").classList.contains("tathabbut-hidden-copy")).toBe(false);
+  });
+});
+
+describe("content lifecycle hardening", () => {
+  it("drops stale re-hide controls on a live settings reload and rebuilds labels", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="lifecycle-reload-post">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("lifecycle-reload-post");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+
+    (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(isHidden(post)).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(1);
+    expect(document.querySelector(".tathabbut-rehide")!.textContent).toBe("إعادة إخفاء");
+
+    storedSettings = { ...DEFAULT_SETTINGS, language: "en" };
+    fireStorageChange();
+
+    await vi.waitFor(() => expect(
+      (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement | null)?.textContent
+    ).toBe("Reveal content"));
+    expect(isHidden(post)).toBe(true);
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(0);
+
+    (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    await settle();
+    const rehideButtons = document.querySelectorAll<HTMLButtonElement>(".tathabbut-rehide");
+    expect(rehideButtons).toHaveLength(1);
+    expect(rehideButtons[0].textContent).toBe("Hide again");
+    expect(rehideButtons[0].getAttribute("aria-label")).toBe("Hide again");
+
+    rehideButtons[0].click();
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(0);
+  });
+
+  it("re-hides new harmful text and removes the old re-hide control", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="lifecycle-change-post">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("lifecycle-change-post");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+
+    (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(1);
+
+    post.textContent = "Shut up, you are pathetic";
+
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    await vi.waitFor(() => expect(post.querySelector(":scope > .tathabbut-notice")).not.toBeNull());
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(0);
+  });
+
+  it("does not resurrect a manual reveal after benign text returns to harmful", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="lifecycle-resurrect-post">' +
+        '<div class="post-body">I respectfully disagree with your opinion.</div>' +
+        '<div class="plain-reply" id="lifecycle-resurrect-body">You are an idiot</div>' +
+      "</div></div>";
+    await loadContentModule();
+    const post = byId("lifecycle-resurrect-post");
+    const body = byId("lifecycle-resurrect-body");
+    await vi.waitFor(() => expect(isHidden(body)).toBe(true));
+
+    (body.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(isHidden(body)).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(1);
+
+    body.textContent = "I love sunny days and long walks.";
+    await vi.waitFor(() => expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(0));
+    expect(isHidden(body)).toBe(false);
+
+    body.textContent = "You are an idiot";
+    await vi.waitFor(() => expect(isHidden(body)).toBe(true));
+    expect(isHidden(post)).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(0);
+  });
+
+  it("counts one Ajr view per text fingerprint across reveal and recycled content", async () => {
+    storedSettings = {
+      ...DEFAULT_SETTINGS,
+      replaceWithAjr: true,
+      ajrContributeViews: true,
+      language: "en"
+    };
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="lifecycle-ajr-post">You are an idiot</div></div>';
+    await loadContentModuleWithAjrCache([
+      { id: "11111111-1111-4111-8111-111111111111", text: "سبحان الله وبحمده" }
+    ]);
+    const post = byId("lifecycle-ajr-post");
+    const sendMessage = (globalThis as unknown as {
+      chrome: { runtime: { sendMessage: ReturnType<typeof vi.fn> } };
+    }).chrome.runtime.sendMessage;
+    const viewRecords = () => sendMessage.mock.calls.filter(
+      (call) => (call[0] as { type?: string } | undefined)?.type === "AJR_RECORD_VIEW"
+    );
+
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    expect(viewRecords()).toHaveLength(1);
+    expect(post.getAttribute("data-tathabbut-ajr-counted")).toBe("1");
+
+    (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(isHidden(post)).toBe(false);
+    (document.querySelector(".tathabbut-rehide") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    expect(viewRecords()).toHaveLength(1);
+
+    // Recycling the same DOM node for different harmful text is a new item.
+    post.textContent = "Shut up, you are pathetic";
+    await vi.waitFor(() => expect(viewRecords()).toHaveLength(2));
+    expect(isHidden(post)).toBe(true);
+    expect(post.getAttribute("data-tathabbut-ajr-counted")).toBe("1");
+  });
+
+  it("discards an older overlapping settings load that resolves last", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, language: "ar" };
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="lifecycle-race-post">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("lifecycle-race-post");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    expect((post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).textContent)
+      .toBe("إظهار المحتوى");
+
+    const syncGet = (globalThis as unknown as {
+      chrome: { storage: { sync: { get: ReturnType<typeof vi.fn> } } };
+    }).chrome.storage.sync.get;
+    let resolveOlder!: (value: unknown) => void;
+    let resolveNewer!: (value: unknown) => void;
+    syncGet.mockImplementationOnce(() => new Promise((resolve) => { resolveOlder = resolve; }));
+    syncGet.mockImplementationOnce(() => new Promise((resolve) => { resolveNewer = resolve; }));
+
+    fireStorageChange();
+    fireStorageChange();
+
+    resolveNewer({ tathabbutSettings: { ...DEFAULT_SETTINGS, language: "en" } });
+    await vi.waitFor(() => expect(
+      (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement | null)?.textContent
+    ).toBe("Reveal content"));
+
+    resolveOlder({ tathabbutSettings: { ...DEFAULT_SETTINGS, language: "ar" } });
+    await settle(200);
+
+    expect((post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).textContent)
+      .toBe("Reveal content");
+    const notice = post.querySelector(":scope > .tathabbut-notice") as HTMLElement;
+    expect(notice.textContent).toContain("This content was hidden by Tathabbut.");
+  });
+
+  it("keeps the re-hide control when the revealed target is detached", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="lifecycle-guard-post">You are an idiot</div></div>';
+    await loadContentModule();
+    const feed = byId("feed");
+    const post = byId("lifecycle-guard-post");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+
+    (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    const rehide = document.querySelector(".tathabbut-rehide") as HTMLButtonElement;
+    expect(rehide).not.toBeNull();
+
+    feed.removeChild(post);
+    rehide.click();
+    await settle();
+
+    expect(document.querySelector(".tathabbut-rehide")).toBe(rehide);
+    expect(isHidden(post)).toBe(false);
   });
 });

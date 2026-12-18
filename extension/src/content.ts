@@ -42,6 +42,9 @@ const MAX_TEXT_LENGTH = 4000;
 const MAX_QUEUED_ITEMS = 200;
 let settings: UserSettings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories] };
 let settingsVersion = 0;
+// A settings read can overlap a later storage.onChanged event. Only the newest
+// load may apply its response; older reads are discarded at each await boundary.
+let settingsLoadSeq = 0;
 // Set by dispose() to make a torn-down instance inert: a re-created content
 // script instance must not let the previous one keep observing or mutating the page.
 let disposed = false;
@@ -64,6 +67,13 @@ interface ManualRevealState {
 // A user reveal survives incidental mutations outside the actual hidden target.
 // It expires when that target's text or the current settings version changes.
 const manualReveals = new WeakMap<Element, ManualRevealState>();
+// A narrowed hide can put the user's reveal on a child while the evaluated
+// owner is its parent. This reverse lookup lets an ALLOW result clear the
+// stale child reveal even after the hiddenTarget mapping is gone.
+const manualRevealTargets = new WeakMap<Element, Element>();
+// The last text fingerprint counted for this target's Ajr view. The DOM marker
+// is diagnostic only; this WeakMap is the double-count guard across reveals.
+const ajrCountedFingerprints = new WeakMap<Element, string>();
 
 // Block containers stable enough to carry a hide control. Inline elements
 // (span, a, …) are excluded: collapsing them is unreliable and a reveal
@@ -763,9 +773,28 @@ function wrapDirectTextNodes(element: Element): void {
   }
 }
 
+function removeRehideControl(target: Element): void {
+  let sibling = target.nextElementSibling;
+  while (sibling !== null && sibling.classList.contains("tathabbut-rehide")) {
+    const stale = sibling;
+    sibling = sibling.nextElementSibling;
+    stale.remove();
+  }
+}
+
+function clearManualReveal(owner: Element, target: Element): void {
+  manualReveals.delete(target);
+  if (manualRevealTargets.get(owner) === target) manualRevealTargets.delete(owner);
+}
+
 function clearHiddenPresentation(target: Element): void {
+  // A reveal leaves its re-hide control beside the target. Clear it here too,
+  // not only for a currently hidden target, so a reset of an already-revealed
+  // item cannot leave an orphaned button next to visible content.
+  removeRehideControl(target);
   target.classList.remove(HIDDEN_CLASS);
   target.removeAttribute("data-tathabbut-hidden");
+  target.removeAttribute("data-tathabbut-ajr-counted");
   target
     .querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback")
     .forEach((control) => control.remove());
@@ -776,10 +805,13 @@ function clearHiddenPresentation(target: Element): void {
 
 function releaseHiddenTarget(owner: Element, target: Element, userInitiated: boolean): void {
   if (userInitiated) {
+    const previousTarget = manualRevealTargets.get(owner);
+    if (previousTarget !== undefined && previousTarget !== target) manualReveals.delete(previousTarget);
     manualReveals.set(target, {
       fingerprint: fingerprintText(textForUnit(target)),
       settingsVersion
     });
+    manualRevealTargets.set(owner, target);
   }
   hiddenTarget.delete(owner);
   if (hiddenOwner.get(target) === owner) hiddenOwner.delete(target);
@@ -823,13 +855,19 @@ export function reveal(element: Element, reason = "reconsideration"): void {
   releaseHiddenTarget(owner, target, false);
 }
 
-function rehideFromButton(owner: Element, target: Element, button: HTMLButtonElement): void {
+function rehideFromButton(owner: Element, target: Element): void {
   if (disposed) {
     lifecycleGuard("rehideFromButton");
     return;
   }
-  button.remove();
-  manualReveals.delete(target);
+  if (!target.isConnected || !settings.enabled) {
+    // Keep the control for a later settings reload or a reconnected target.
+    // Removing it here would silently drop the user's only way back to hidden.
+    lifecycleLog("rehide:skip", { connected: target.isConnected, enabled: settings.enabled });
+    return;
+  }
+  removeRehideControl(target);
+  clearManualReveal(owner, target);
   // A reveal leaves the unit's own text unchanged: on a mobile text run the
   // re-hide control is inserted beside the unit, not inside it, so a rescan
   // alone treats the unit as unchanged and skips it. The control would vanish
@@ -849,17 +887,17 @@ function revealFromButton(owner: Element, target: Element): void {
     connected: target.isConnected });
   releaseHiddenTarget(owner, target, true);
   if (target.isConnected && target.parentElement) {
-    const next = target.nextElementSibling;
-    if (!next || !next.classList.contains("tathabbut-rehide")) {
-      const strings = t(settings.language);
-      const rehideBtn = document.createElement("button");
-      rehideBtn.type = "button";
-      rehideBtn.className = "tathabbut-rehide";
-      rehideBtn.textContent = strings.rehideLabel;
-      rehideBtn.setAttribute("aria-label", strings.rehideLabel);
-      rehideBtn.addEventListener("click", () => rehideFromButton(owner, target, rehideBtn), { once: true });
-      target.insertAdjacentElement("afterend", rehideBtn);
-    }
+    // Always rebuild the control so its label and closure use the current
+    // language and owner instead of a stale sibling left by an earlier reveal.
+    removeRehideControl(target);
+    const strings = t(settings.language);
+    const rehideBtn = document.createElement("button");
+    rehideBtn.type = "button";
+    rehideBtn.className = "tathabbut-rehide";
+    rehideBtn.textContent = strings.rehideLabel;
+    rehideBtn.setAttribute("aria-label", strings.rehideLabel);
+    rehideBtn.addEventListener("click", () => rehideFromButton(owner, target));
+    target.insertAdjacentElement("afterend", rehideBtn);
   }
 }
 
@@ -1035,6 +1073,16 @@ export function applyResult(element: Element, result: Classification, candidateI
   const via = unitSource.get(element) ?? "unknown";
   const kind = unitKind(element);
   if (!noise && decision.action !== "HIDE") {
+    // A visible/benign result must not leave a reveal-era re-hide control or a
+    // stale manual-reveal marker behind. The target may be a narrowed child.
+    const manualTarget = manualRevealTargets.get(element);
+    if (manualTarget !== undefined) {
+      removeRehideControl(manualTarget);
+      clearManualReveal(element, manualTarget);
+    } else {
+      removeRehideControl(element);
+    }
+    manualReveals.delete(element);
     reveal(element, "classification-show");
     stats.shown += 1;
     if (decision.reason === "no-rule-match") stats.noRuleMatch += 1;
@@ -1080,8 +1128,11 @@ export function applyResult(element: Element, result: Classification, candidateI
       return;
     }
     // The user changed the target text or policy settings changed; reconsider it.
-    manualReveals.delete(target);
+    clearManualReveal(element, target);
   }
+  // Hiding a target that was previously revealed must also retire the sibling
+  // re-hide control before the hide presentation is rebuilt.
+  removeRehideControl(target);
   debugLog("hide", { candidateId, stage: "attempt", narrowed: target !== element });
   const controlsBefore = target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback").length;
   if (reuseExistingHidePresentation(target)) {
@@ -1120,17 +1171,25 @@ export function applyResult(element: Element, result: Classification, candidateI
       sourceLink.rel = "noopener noreferrer";
       sourceLink.textContent = settings.language === "ar" ? "أجر لا ينقطع" : "Ajr Layanqate3";
       notice.appendChild(sourceLink);
-      if (settings.ajrContributeViews === true && isValidUuid(ajr.id) && (target as HTMLElement).dataset?.tathabbutAjrCounted !== "1") {
+      if (settings.ajrContributeViews === true && isValidUuid(ajr.id)) {
+        // Count once per distinct text fingerprint on this DOM node. A reveal
+        // followed by a re-hide keeps the same fingerprint and must not count
+        // twice; a recycled node carrying different content is a new item.
+        const targetFingerprint = fingerprintText(textForUnit(target));
+        const alreadyCounted = ajrCountedFingerprints.get(target) === targetFingerprint;
         if ((target as HTMLElement).dataset) {
           (target as HTMLElement).dataset.tathabbutAjrCounted = "1";
         }
-        try {
-          const maybePromise = chrome.runtime?.sendMessage?.({ type: "AJR_RECORD_VIEW", submissionId: ajr.id }) as unknown as Promise<unknown> | undefined;
-          if (maybePromise && typeof maybePromise.catch === "function") {
-            maybePromise.catch(() => {});
+        if (!alreadyCounted) {
+          ajrCountedFingerprints.set(target, targetFingerprint);
+          try {
+            const maybePromise = chrome.runtime?.sendMessage?.({ type: "AJR_RECORD_VIEW", submissionId: ajr.id }) as unknown as Promise<unknown> | undefined;
+            if (maybePromise && typeof maybePromise.catch === "function") {
+              maybePromise.catch(() => {});
+            }
+          } catch {
+            // Ignore messaging errors if extension context was invalidated.
           }
-        } catch {
-          // Ignore messaging errors if extension context was invalidated.
         }
       }
     } else {
@@ -1367,6 +1426,9 @@ async function loadSettings(): Promise<void> {
     lifecycleGuard("loadSettings-entry");
     return;
   }
+  // Overlapping storage reads finish out of order. Only the most recently
+  // started load may apply; stale responses are dropped after every await.
+  const seq = ++settingsLoadSeq;
   let storedDebug: unknown = false;
   try {
     const stored = await chrome.storage.sync.get("tathabbutSettings");
@@ -1376,6 +1438,7 @@ async function loadSettings(): Promise<void> {
       lifecycleGuard("loadSettings-after-sync-read");
       return;
     }
+    if (seq !== settingsLoadSeq) return;
     let localDebug: unknown = false;
     try {
       const localStored = await chrome.storage.local.get(DEBUG_FLAG_KEY);
@@ -1389,6 +1452,7 @@ async function loadSettings(): Promise<void> {
       lifecycleGuard("loadSettings-after-local-read");
       return;
     }
+    if (seq !== settingsLoadSeq) return;
     const candidate = stored.tathabbutSettings as Partial<UserSettings> | undefined;
     if (candidate && typeof candidate === "object") {
       settings = {
@@ -1426,6 +1490,7 @@ async function loadSettings(): Promise<void> {
     lifecycleGuard("loadSettings-before-apply");
     return;
   }
+  if (seq !== settingsLoadSeq) return;
   debugEnabled = storedDebug === true || readLocalDebugFlag();
   void persistStatus(true);
 
@@ -1436,6 +1501,10 @@ async function loadSettings(): Promise<void> {
     threshold: settings.threshold,
     mode: "local"
   });
+  // A settings reload invalidates manual reveals. Drop both hidden presentations
+  // and any sibling re-hide controls so nothing is left pointing at a target
+  // whose language or filtering rules just changed.
+  document.querySelectorAll(".tathabbut-rehide").forEach((control) => control.remove());
   document.querySelectorAll("." + HIDDEN_CLASS).forEach((element) => reveal(element, "settings-change"));
   scan();
 }
