@@ -80,6 +80,14 @@ const ajrCountedFingerprints = new WeakMap<Element, string>();
 // button inside running text corrupts readability.
 const CONTAINER_TAGS = new Set(["div", "p", "li", "blockquote", "section", "article"]);
 const queue = new BoundedTaskQueue(2, MAX_QUEUED_ITEMS);
+// Queue saturation drops the overflow element's classification. Coalesce one
+// short retry scan so those items are reconsidered once capacity frees up,
+// without waiting for another mutation or settings change. The attempt cap
+// stops a permanently saturated page from scheduling forever.
+const QUEUE_RETRY_DELAY_MS = 250;
+const MAX_QUEUE_RETRIES = 10;
+let queueRetryTimer: number | undefined;
+let queueRetryAttempts = 0;
 
 // Which discovery path produced a unit. Diagnostics only; never affects
 // classification or hiding.
@@ -480,8 +488,10 @@ function ariaHiddenCopyAreas(target: Element, text: string): Element[] {
   return areas;
 }
 
-function hideSameTextCopies(target: Element): void {
-  if (unitSource.get(target) !== "ssr") return;
+function hideSameTextCopies(owner: Element, target: Element): void {
+  // A narrowed child of an SSR unit carries no unitSource entry of its own;
+  // the owning ServerTextArea leaf is the SSR unit whose copy should collapse.
+  if (unitSource.get(target) !== "ssr" && unitSource.get(owner) !== "ssr") return;
   // A repeated hide for the same unit releases its earlier claim first. One
   // target stores one copy list, so stacking a second claim would leave the
   // copies collapsed after a single reveal.
@@ -501,10 +511,21 @@ function releaseCopies(target: Element): void {
   for (const copy of copies) setCopyClaims(copy, copyClaimsOf(copy) - 1);
 }
 
+function hasStandaloneTextDescendant(element: Element): boolean {
+  for (const descendant of Array.from(element.querySelectorAll(STANDALONE_TEXT_SELECTOR))) {
+    if (descendant.closest(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR) === null) return true;
+  }
+  return false;
+}
+
 function isStandaloneTextBlock(element: Element): boolean {
   return element.matches(STANDALONE_TEXT_SELECTOR) &&
     !element.closest(ARTICLE_SELECTOR) &&
-    !element.closest(COMMENT_SELECTOR);
+    !element.closest(COMMENT_SELECTOR) &&
+    // A standalone parent (li/blockquote) that contains a standalone child
+    // (p/blockquote/li) is not its own unit: the deepest block isolates the
+    // harmful text and never sweeps a clean sibling sub-list into a hide.
+    !hasStandaloneTextDescendant(element);
 }
 
 function suppressionReason(element: Element): string | null {
@@ -654,9 +675,17 @@ function countUnitKind(report: DiscoveryReport, kind: UnitKind): void {
 function discoverUnits(root: ParentNode = document, report?: DiscoveryReport): Element[] {
   const found = new Set<Element>();
   const desktop = new Set<Element>();
-  root.querySelectorAll(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR).forEach((element) => desktop.add(element));
+  const addDesktopCandidate = (element: Element): void => {
+    const reason = suppressionReason(element);
+    if (reason !== null) {
+      if (report !== undefined) countSuppression(report, reason);
+      return;
+    }
+    desktop.add(element);
+  };
+  root.querySelectorAll(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR).forEach(addDesktopCandidate);
   root.querySelectorAll(STANDALONE_TEXT_SELECTOR).forEach((element) => {
-    if (isStandaloneTextBlock(element)) desktop.add(element);
+    if (isStandaloneTextBlock(element)) addDesktopCandidate(element);
   });
   for (const element of desktop) {
     if (found.has(element)) {
@@ -695,9 +724,13 @@ function contentUnitFor(node: Node): Element | null {
   if (closestUnit) {
     if (closestUnit.matches(STANDALONE_TEXT_SELECTOR) && !isStandaloneTextBlock(closestUnit)) {
       const owner = closestUnit.closest(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR);
-      if (owner !== null) unitSource.set(owner, "desktop");
+      if (owner !== null) {
+        if (suppressionReason(owner) !== null) return null;
+        unitSource.set(owner, "desktop");
+      }
       return owner;
     }
+    if (suppressionReason(closestUnit) !== null) return null;
     unitSource.set(closestUnit, "desktop");
     return closestUnit;
   }
@@ -723,8 +756,13 @@ function unitsWithin(node: Node, report?: DiscoveryReport): Element[] {
   const found = discoverUnits(node, report);
   if (node.matches(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR) ||
       isStandaloneTextBlock(node)) {
-    found.unshift(node);
-    unitSource.set(node, "desktop");
+    const reason = suppressionReason(node);
+    if (reason !== null) {
+      if (report !== undefined) countSuppression(report, reason);
+    } else {
+      found.unshift(node);
+      unitSource.set(node, "desktop");
+    }
   }
   return [...new Set(found)];
 }
@@ -1142,7 +1180,7 @@ export function applyResult(element: Element, result: Classification, candidateI
     }
     // Ownership is recorded before the copies are claimed, so a reveal of this
     // unit can always find and release them.
-    hideSameTextCopies(target);
+    hideSameTextCopies(element, target);
     debugLog("hide", { candidateId, stage: "reused", controlsBefore,
       duplicateControlsRemoved: Math.max(0, controlsBefore - 2),
       controlsAfter: target.querySelectorAll(":scope > .tathabbut-reveal, :scope > .tathabbut-notice, :scope > .tathabbut-feedback").length });
@@ -1234,7 +1272,7 @@ export function applyResult(element: Element, result: Classification, candidateI
   }
   hiddenTarget.set(element, target);
   hiddenOwner.set(target, element);
-  hideSameTextCopies(target);
+  hideSameTextCopies(element, target);
   if (noise) {
     stats.noiseHidden += 1;
   } else {
@@ -1268,6 +1306,13 @@ export function evaluate(element: Element, trigger: "scan" | "mutation" = "scan"
   if (!(element instanceof HTMLElement) || !element.isConnected) {
     debugLog("candidate", { candidateId, stage: "evaluate", trigger, connected: false,
       outcome: "detached-or-not-html-element" });
+    return;
+  }
+  const suppression = element.matches(CONTENT_UNIT_SELECTOR) ? suppressionReason(element) : null;
+  if (suppression !== null) {
+    debugCandidateSkip(element, `suppressed:${suppression}:${settingsVersion}`, {
+      candidateId, reason: "suppressed", suppression, trigger
+    });
     return;
   }
   if (!settings.enabled) {
@@ -1369,18 +1414,45 @@ export function evaluate(element: Element, trigger: "scan" | "mutation" = "scan"
     }
   });
 
-  // If the bounded queue is saturated, allow a later DOM change or settings update to retry.
+  // If the bounded queue is saturated, schedule one coalesced retry scan for
+  // when the queue has drained instead of waiting for another page mutation.
   if (!accepted) {
     itemStates.delete(element);
     stats.skipped += 1;
     stats.skippedQueueFull += 1;
     stats.lastReason = "queue-full";
     void persistStatus(false);
+    scheduleQueueRetry();
     debugCandidateSkip(element, `queue-full:${settingsVersion}`,
       { candidateId, reason: "queue-full", trigger });
     return;
   }
   stats.evaluated += 1;
+}
+
+function cancelQueueRetry(): void {
+  if (queueRetryTimer === undefined) return;
+  window.clearTimeout(queueRetryTimer);
+  queueRetryTimer = undefined;
+}
+
+function scheduleQueueRetry(): void {
+  if (disposed || queueRetryTimer !== undefined) return;
+  if (queueRetryAttempts >= MAX_QUEUE_RETRIES) {
+    lifecycleLog("queue-retry:limit", { attempts: queueRetryAttempts });
+    return;
+  }
+  queueRetryAttempts += 1;
+  lifecycleLog("queue-retry:schedule", { attempt: queueRetryAttempts });
+  queueRetryTimer = window.setTimeout(() => {
+    queueRetryTimer = undefined;
+    if (disposed) {
+      lifecycleGuard("queue-retry-after-dispose");
+      return;
+    }
+    lifecycleLog("queue-retry:scan", { attempt: queueRetryAttempts });
+    scan();
+  }, QUEUE_RETRY_DELAY_MS);
 }
 
 export function scan(): void {
@@ -1391,7 +1463,13 @@ export function scan(): void {
   stats.articlesFound = found.length;
   void persistStatus(false);
   debugLog("scan", { articles: found.length, ...(report ?? {}) });
+  const queueFullBefore = stats.skippedQueueFull;
   for (const element of found) evaluate(element);
+  // A clean pass resets the consecutive-retry budget. A saturated pass keeps
+  // the budget so repeated retries stay bounded.
+  if (stats.skippedQueueFull === queueFullBefore && queueRetryTimer === undefined) {
+    queueRetryAttempts = 0;
+  }
 }
 
 // One concise, throttled summary per burst instead of a line per mutation.
@@ -1531,6 +1609,7 @@ const observer = new MutationObserver(processMutations);
 export function dispose(): void {
   if (disposed) return;
   disposed = true;
+  cancelQueueRetry();
   if (progressTimer !== undefined) {
     window.clearTimeout(progressTimer);
     progressTimer = undefined;

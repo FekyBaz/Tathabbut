@@ -2754,3 +2754,130 @@ describe("content lifecycle hardening", () => {
     expect(isHidden(post)).toBe(false);
   });
 });
+
+describe("standalone block overlap", () => {
+  it("hides one standalone child block without hiding its parent or clean siblings", async () => {
+    document.body.innerHTML =
+      '<div id="feed">' +
+        '<ul>' +
+          '<li id="outer-li">' +
+            '<p id="outer-clean">I love sunny days and long walks.</p>' +
+            '<ul><li id="inner-harmful">You are an idiot</li></ul>' +
+          "</li>" +
+          '<li id="li-parent"><p id="li-child">You are an idiot</p></li>' +
+        "</ul>" +
+        '<blockquote id="bq-parent">' +
+          '<p id="bq-harmful">You are an idiot</p>' +
+          '<p id="bq-clean">I respectfully disagree with your opinion.</p>' +
+        "</blockquote>" +
+      "</div>";
+    await loadContentModule();
+
+    await vi.waitFor(() => expect(isHidden(byId("li-child"))).toBe(true));
+    await vi.waitFor(() => expect(isHidden(byId("inner-harmful"))).toBe(true));
+    await vi.waitFor(() => expect(isHidden(byId("bq-harmful"))).toBe(true));
+
+    expect(isHidden(byId("li-parent"))).toBe(false);
+    expect(isHidden(byId("bq-parent"))).toBe(false);
+    expect(isHidden(byId("outer-li"))).toBe(false);
+    expect(isHidden(byId("outer-clean"))).toBe(false);
+    expect(isHidden(byId("bq-clean"))).toBe(false);
+
+    expect(revealButtons(byId("li-child"))).toBe(1);
+    expect(revealButtons(byId("inner-harmful"))).toBe(1);
+    expect(revealButtons(byId("bq-harmful"))).toBe(1);
+    expect(revealButtons(byId("li-parent"))).toBe(0);
+    expect(revealButtons(byId("bq-parent"))).toBe(0);
+    expect(revealButtons(byId("outer-li"))).toBe(0);
+
+    expect(document.querySelectorAll(".tathabbut-hidden")).toHaveLength(3);
+    expect(document.querySelectorAll(".tathabbut-notice")).toHaveLength(3);
+  });
+});
+
+describe("suppression reasons on desktop units", () => {
+  it("does not hide desktop units inside suppressed contexts", async () => {
+    document.body.innerHTML =
+      '<div id="feed">' +
+        '<div aria-hidden="true">' +
+          '<div role="article" id="aria-hidden-article">You are an idiot</div>' +
+        "</div>" +
+        '<nav role="navigation">' +
+          '<div role="article" id="nav-article">You are an idiot</div>' +
+          '<div data-testid="comment" id="nav-comment">You are an idiot</div>' +
+        "</nav>" +
+        '<div contenteditable="true">' +
+          '<div role="article" id="editable-article">You are an idiot</div>' +
+          '<p id="editable-paragraph">You are an idiot</p>' +
+        "</div>" +
+        '<div role="banner"><p id="banner-paragraph">You are an idiot</p></div>' +
+        '<button><span role="article" id="button-article">You are an idiot</span></button>' +
+        '<div role="article" id="visible-article">You are an idiot</div>' +
+      "</div>";
+    const mod = await loadContentModule();
+
+    await vi.waitFor(() => expect(isHidden(byId("visible-article"))).toBe(true));
+    await settle(200);
+
+    for (const id of [
+      "aria-hidden-article",
+      "nav-article",
+      "nav-comment",
+      "editable-article",
+      "editable-paragraph",
+      "banner-paragraph",
+      "button-article"
+    ]) {
+      expect(isHidden(byId(id))).toBe(false);
+    }
+    expect(document.querySelectorAll(".tathabbut-hidden")).toHaveLength(1);
+    expect(revealButtons(byId("visible-article"))).toBe(1);
+
+    const nav = document.querySelector('nav[role="navigation"]') as HTMLElement;
+    const late = document.createElement("div");
+    late.setAttribute("role", "article");
+    late.id = "late-nav-article";
+    late.textContent = "You are an idiot";
+    nav.appendChild(late);
+    await settle(200);
+
+    expect(isHidden(late)).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-hidden")).toHaveLength(1);
+
+    mod.evaluate(byId("nav-article"));
+    await settle(100);
+    expect(isHidden(byId("nav-article"))).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-hidden")).toHaveLength(1);
+  });
+});
+
+describe("narrowed SSR duplicate copy", () => {
+  it("collapses the aria-hidden twin when an SSR unit narrows to a child target", async () => {
+    document.body.innerHTML = mobileShell(
+      '<div class="m bg-s3" data-type="container" data-mcomponent="MContainer" id="ssr-row">' +
+        '<div data-mcomponent="ServerTextArea" data-type="text" class="m">' +
+          '<div class="native-text rslh" id="ssr-owner">' +
+            "Shared intro " +
+            '<div class="clean-part">I love sunny days and long walks.</div>' +
+            '<div class="bad-part" id="ssr-bad-part">You are an idiot</div>' +
+          "</div>" +
+        "</div>" +
+        '<div data-mcomponent="ServerTextArea" data-type="text" class="m" aria-hidden="true" id="ssr-copy-area">' +
+          '<div class="native-text rslh"><span class="f1">You are an idiot</span></div>' +
+        "</div>" +
+      "</div>"
+    );
+    await loadContentModule();
+
+    await vi.waitFor(() => expect(isHidden(byId("ssr-bad-part"))).toBe(true));
+    expect(isHidden(byId("ssr-owner"))).toBe(false);
+    expect(byId("ssr-copy-area").classList.contains("tathabbut-hidden-copy")).toBe(true);
+    expect(byId("ssr-copy-area").getAttribute("data-tathabbut-copy")).toBe("true");
+    expect(revealButtons(byId("ssr-bad-part"))).toBe(1);
+    expect(revealButtons(byId("ssr-copy-area"))).toBe(0);
+
+    (byId("ssr-bad-part").querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(byId("ssr-copy-area").classList.contains("tathabbut-hidden-copy")).toBe(false);
+    expect(byId("ssr-copy-area").hasAttribute("data-tathabbut-copy")).toBe(false);
+  });
+});
