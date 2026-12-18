@@ -38,6 +38,10 @@ function installChromeStub(): void {
   const onChanged = {
     addListener: vi.fn((listener: (changes: Record<string, unknown>, area: string) => void) => {
       changeListeners.push(listener);
+    }),
+    removeListener: vi.fn((listener: (changes: Record<string, unknown>, area: string) => void) => {
+      const index = changeListeners.indexOf(listener);
+      if (index >= 0) changeListeners.splice(index, 1);
     })
   };
   (globalThis as unknown as { chrome: unknown }).chrome = {
@@ -46,11 +50,34 @@ function installChromeStub(): void {
   };
 }
 
+let activeContent: typeof import("./content") | undefined;
+
+function disposeActiveContent(): void {
+  activeContent?.dispose();
+  activeContent = undefined;
+}
+
+async function loadContentModule(): Promise<typeof import("./content")> {
+  disposeActiveContent();
+  vi.resetModules();
+  const module = await import("./content");
+  activeContent = module;
+  return module;
+}
+
 async function settle(milliseconds = 500): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+function isHidden(element: HTMLElement): boolean {
+  return (
+    element.classList.contains("tathabbut-hidden") &&
+    element.getAttribute("data-tathabbut-hidden") === "true"
+  );
+}
+
 beforeEach(() => {
+  disposeActiveContent();
   document.body.innerHTML = "";
   window.localStorage.clear();
   installChromeStub();
@@ -60,6 +87,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  disposeActiveContent();
   document.body.innerHTML = "";
   window.localStorage.clear();
 });
@@ -67,8 +95,7 @@ afterEach(() => {
 describe("queue saturation accounting", () => {
   it("counts a rejected submission only as skipped", async () => {
     document.body.innerHTML = '<div id="feed"></div>';
-    vi.resetModules();
-    const mod = await import("./content");
+    const mod = await loadContentModule();
     const feed = document.getElementById("feed") as HTMLElement;
     for (let i = 0; i < 201; i++) {
       const el = document.createElement("div");
@@ -95,5 +122,67 @@ describe("queue saturation accounting", () => {
     expect(latest.evaluated).toBeLessThan(250);
     expect(latest.skipped).toBeGreaterThanOrEqual(1);
     expect(latest.classified).toBeGreaterThanOrEqual(190);
+  });
+
+  it("automatically retries overflowed harmful items after a saturated burst", async () => {
+    document.body.innerHTML = '<div id="feed"></div>';
+    const mod = await loadContentModule();
+    // Let the initial settings load finish so the burst runs against a stable
+    // settings version and only the retry can pick up the overflow.
+    await settle(50);
+
+    const feed = document.getElementById("feed") as HTMLElement;
+    const items: HTMLElement[] = [];
+    for (let i = 0; i < 201; i += 1) {
+      const el = document.createElement("div");
+      el.setAttribute("role", "article");
+      el.textContent = "You are an idiot number " + i;
+      feed.appendChild(el);
+      mod.evaluate(el);
+      items.push(el);
+    }
+    const overflow = items[200];
+    expect(isHidden(overflow)).toBe(false);
+    expect(isHidden(items[0])).toBe(false);
+
+    // No further mutation, settings change, or evaluate() call: the coalesced
+    // queue retry must discover and hide the dropped item by itself.
+    await vi.waitFor(() => expect(isHidden(items[0])).toBe(true), { timeout: 2000 });
+    await vi.waitFor(() => expect(isHidden(overflow)).toBe(true), { timeout: 2000 });
+    expect(items.every((item) => isHidden(item))).toBe(true);
+    expect(document.querySelectorAll(".tathabbut-reveal")).toHaveLength(201);
+  });
+
+  it("dispose cancels a pending saturation retry and leaves overflow unhidden", async () => {
+    document.body.innerHTML = '<div id="feed"></div>';
+    const setTimeoutSpy = vi.spyOn(window, "setTimeout");
+    const clearTimeoutSpy = vi.spyOn(window, "clearTimeout");
+    const mod = await loadContentModule();
+    await settle(50);
+
+    const feed = document.getElementById("feed") as HTMLElement;
+    const items: HTMLElement[] = [];
+    for (let i = 0; i < 201; i += 1) {
+      const el = document.createElement("div");
+      el.setAttribute("role", "article");
+      el.textContent = "You are an idiot number " + i;
+      feed.appendChild(el);
+      mod.evaluate(el);
+      items.push(el);
+    }
+
+    const retryCallIndex = setTimeoutSpy.mock.calls.findIndex((call) => call[1] === 250);
+    expect(retryCallIndex).toBeGreaterThanOrEqual(0);
+    const retryTimer = setTimeoutSpy.mock.results[retryCallIndex]?.value as unknown;
+    expect(retryTimer).toBeDefined();
+
+    mod.dispose();
+    activeContent = undefined;
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(retryTimer);
+    expect(changeListeners).toHaveLength(0);
+
+    await settle(400);
+    expect(items.some((item) => isHidden(item))).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-reveal")).toHaveLength(0);
   });
 });
