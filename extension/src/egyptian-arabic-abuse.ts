@@ -100,7 +100,15 @@ const SEVERE_PROFANITY_TOKENS = [
   "خرا",
   "افشخك",
   "هفشخك",
-  "فشختك"
+  "فشختك",
+  // Forms seen in the field with no benign collision in our corpora. Their value
+  // is unmeasured until a field session catches one in a post that should
+  // collapse; each is anchored so it cannot match inside a longer word.
+  // «خخخمسة» is deliberately absent: normalizeForRules collapses 3+ identical
+  // letters, so it reaches the rules as «خمسة» and no token can see it.
+  "فشخ\\s+الجبه[هة]",
+  "فشخنة\\s+الاهلي",
+  "نقيب\\s+المعرضين"
 ].join("|");
 
 // Familial insult constructions: ابن/بنت/ولاد/عيال + [ال] + insult
@@ -177,6 +185,9 @@ const TARGETED_EGYPTIAN_INSULT_LIST = [
   "بغل[هة]?",
   "تيس",
   "خروف",
+  // Person-directed only, like «خروف» above: «مومس في فيلم وثائقي» is ordinary
+  // prose and must stay allowed, so this token never matches on its own.
+  "مومس(?:ه|ة|ات)?",
   "خنزير[هة]?",
   "جاموس[هة]?",
   "صرصار",
