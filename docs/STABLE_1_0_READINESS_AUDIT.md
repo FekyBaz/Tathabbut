@@ -1,7 +1,7 @@
 # Tathabbut Stable 1.0 Release Readiness Audit
 
 **Audit date:** 2026-11-01  
-**Recommendation: NOT READY** for a Stable 1.0 public release. The current source has a substantial working extension and strong automated coverage, but the present branch is not a release candidate: the intended Apache-2.0 decision conflicts with the checked-in MIT license, ownership clearance has not been established, package versions remain `0.1.0`, there is no tagged/reproducible release artifact process, live Facebook behavior has not been verified, and public-facing privacy/security and remote-mode gaps need resolution. This is a release gate assessment, not a request to delay useful work for perfect classification metrics.
+**Recommendation: NOT READY** for a Stable 1.0 public release. The current source has a substantial working extension and strong automated coverage, but the present branch is not a release candidate: licensing is unified under the MIT License (`LICENSE`, `README.md`, `android/LICENSE`), provenance/attribution records still need confirmation, package versions remain `0.1.0`, there is no tagged/reproducible release artifact process, live Facebook behavior has not been verified, and public-facing privacy/security disclosures need final alignment. This is a release gate assessment, not a request to delay useful work for perfect classification metrics.
 
 This review did not change extension behavior, evaluation data, dependency versions, generated `dist`, or Git history. It preserves the existing uncommitted V7 work. Findings describe the inspected checkout and do not certify live production behavior.
 
@@ -63,21 +63,21 @@ Settings use `chrome.storage.sync`, which may sync settings to other signed-in C
 - `npm audit` reported five advisories in the development dependency graph: two moderate, one high, and two critical (including Vitest/tinypool-related advisories and Vite/undici advisories). `npm audit --omit=dev` reported zero production dependencies/advisories because extension runtime is bundled and has no npm runtime dependencies. Audit details are tool-version/date specific; resolve or explicitly risk-accept the dev toolchain findings before a stable release build.
 - GitHub Actions use version tags such as `actions/checkout@v4` and `actions/setup-node@v4`, rather than immutable commit SHAs. Pinning is recommended for supply-chain hardening.
 - Backend dependency declarations are ranges and no lockfile was found. `pip-audit` was unavailable in the environment, so Python advisories were not verified. Generate/commit a reproducible backend lock and run an appropriate dependency audit before advertising/deploying the backend.
-- Third-party NPM lockfile metadata has license fields for all 144 package entries (MIT is the majority; also Apache-2.0, ISC, BSD, MIT-0, BlueOak, CC0). This is metadata review, not a complete legal compatibility opinion. Review shipped/runtime and backend dependency notices for the actual distribution.
+- Third-party NPM lockfile metadata has license fields for all 144 package entries (MIT is the majority; other entries use permissive licenses). This is metadata review, not a complete legal compatibility opinion. Review shipped/runtime and backend dependency notices for the actual distribution.
 
-## 6. Apache-2.0 readiness
+## 6. MIT license compliance
 
-The user-selected target is Apache-2.0, but the repository currently contains an MIT `LICENSE`; the README also says MIT. All three package manifests (`extension/package.json`, root/backend metadata as applicable, and `backend/pyproject.toml`) report version `0.1.0`. There is no `NOTICE` file.
+The repository is unified under the **MIT License**: the root `LICENSE` contains the standard MIT grant, `README.md` states `License: MIT`, and `android/LICENSE` carries the same MIT terms for the Android app. Earlier drafts considering other licenses are withdrawn. All three package manifests (`extension/package.json`, root/backend metadata as applicable, and `backend/pyproject.toml`) reported version `0.1.0` at audit time, and there is no `NOTICE` file.
 
-Do not change the license until the project maintainer confirms the right to relicense every contribution and shipped asset. Git author names/history are not proof of rights. Once cleared, minimum steps are:
+Keep the unified MIT license consistent across source and packaged releases:
 
-1. Add the official Apache License 2.0 text and update all repository/license references consistently; preserve existing attribution and avoid inventing copyright holders.
-2. Include the license in the source and packaged extension distribution. Current `extension/scripts/copy-extension-files.mjs` copies the manifest, popup, and CSS, but not `LICENSE`.
-3. Add `NOTICE` only if applicable notices need to be carried forward; no current NOTICE was found. Preserve third-party notices where their licenses require it.
+1. Do not relicense to a non-MIT license; keep the root `LICENSE`, `README.md`, and `android/LICENSE` aligned on MIT.
+2. Include the MIT `LICENSE` notice in the source and packaged extension distribution. Current `extension/scripts/copy-extension-files.mjs` copies the manifest, popup, and CSS; verify the release packager includes the license and any required third-party notices.
+3. Add `NOTICE` only if third-party notices must be carried forward; no current `NOTICE` was found. Preserve third-party notices where their licenses require it.
 4. Add a short Meta/Facebook trademark and non-affiliation statement to the README/store materials; do not imply endorsement.
-5. Update README’s “early MVP” and MIT statements for the actual 1.0 product and license.
+5. Keep README’s open-source and MIT statements accurate.
 
-Consult the [Apache License 2.0 text](https://www.apache.org/licenses/LICENSE-2.0) and its [guidance on applying the license](https://www.apache.org/licenses/LICENSE-2.0.html). This report is not a legal opinion.
+MIT permits use, copying, modification, merger, publication, distribution, sublicensing, and sale, provided the copyright and permission notice are preserved. This report is not a legal opinion; confirm provenance and attribution for all included material.
 
 ## 7. Release engineering and reproducibility
 
@@ -87,7 +87,7 @@ Current release blockers: extension/backend/package versions are `0.1.0`; there 
 
 ### Verifiable v1.0.0 artifact checklist
 
-- [ ] Resolve Apache-2.0 ownership/attribution clearance; update license, README, and packaged license.
+- [ ] Confirm MIT provenance/attribution for all included material; include the root `LICENSE` and any required notices in the packaged distribution.
 - [ ] Resolve P0 privacy, remote-mode, and live compatibility issues below; document exactly which platforms are supported.
 - [ ] Select a reviewed release commit on the intended release branch after preserving and reviewing current V7 changes. Do not tag the present dirty checkout.
 - [ ] Set coherent `1.0.0` versions and write release notes with supported browser versions, limitations, permission rationale, privacy/remote-mode description, disable/reveal instructions, and uninstall/rollback procedure.
@@ -118,7 +118,7 @@ These results apply to the current dirty checkout on 2026-11-01; they do not rep
 
 ### P0 — required before Stable 1.0
 
-1. **Clear license ownership and align Apache-2.0 distribution.** Confirm contributor/asset rights, then update root license/readme and package the license/required notices.
+1. **Confirm MIT provenance and attribution.** Verify contributor/asset provenance for all included material, keep root `LICENSE`, `README.md`, and `android/LICENSE` aligned on MIT, and include the license/required notices in the packaged artifact.
 2. **Resolve what “Stable 1.0” actually ships.** Choose a reviewed release commit/branch, review the 112-commit divergence from main, reconcile the dirty V7 patch set, set consistent `1.0.0` metadata, and create a release tag/archive/hash. Current dirty branch is not a release candidate.
 3. **Complete live platform verification and accurately scope support.** Verify actual Chrome and Brave against current Facebook feeds/comments and reversible reveal; record results. Until then no live compatibility claim is justified.
 4. **Complete store/privacy disclosure.** State local default processing, optional outbound text transfer, broad optional host permissions, synced settings/API URL, diagnostic data and retention. Verify required store privacy fields before submission.
@@ -141,6 +141,6 @@ These results apply to the current dirty checkout on 2026-11-01; they do not rep
 
 ## 10. Final recommendation
 
-**NOT READY for Stable 1.0 today.** The extension is a functioning, reversible MV3 prototype with strong automated checks and a useful local-first default. That is not enough to support a stable public release claim while licensing is inconsistent, rights are unverified, the release artifact/version/tag path is absent, actual Facebook/Brave behavior is untested, and the optional remote path is not production-hardened or semantically aligned with local decisions.
+**NOT READY for Stable 1.0 today.** The extension is a functioning, reversible MV3 prototype with strong automated checks and a useful local-first default. That is not enough to support a stable public release claim while provenance/attribution records are incomplete, the release artifact/version/tag path is absent, actual Facebook/Brave behavior is untested, and final privacy documentation lags the current package. The project’s license is consistently MIT.
 
 This is not a recommendation to wait for perfect moderation coverage. A practical Stable 1.0 can ship with explicitly scoped platform support, transparent privacy and limitations, local filtering as the supported mode, a reproducible artifact, and category claims limited to evidence. Hate effectiveness and wider language coverage should remain evaluation workstreams unless independently reviewed evidence supports stronger claims. No plateau is demonstrated, and no real-world accuracy is claimed.

@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-11-01  
 **Scope:** Ownership, license history, contribution terms, trademark, and proposed local-only Stable 1.0 distribution.  
-**Decision:** The repository can potentially move future releases to PolyForm Noncommercial 1.0.0 and preserve a separately granted commercial licensing option, but the evidence is not sufficient to perform that migration safely today. Do not replace the existing MIT license until ownership of all included material and permissions for any third-party contributions are established. Stable 1.0 can be scoped to local classification, but the current extension still exposes and implements optional remote classification and requests broad optional HTTP/HTTPS origins.
+**Decision:** The repository is unified under the **MIT License** (root `LICENSE`, `README.md`, and `android/LICENSE`). Earlier drafts explored other licensing models; those proposals are withdrawn and no license migration is planned or authorized. Stable 1.0 can be scoped to local classification, with optional Ajr Layanqate3 integration disclosed transparently.
 
 This is an evidence audit, not legal advice. Git metadata and repository inspection do not establish copyright title. No legal file, source behavior, branch, history, or V7 data was changed in this audit.
 
@@ -12,9 +12,9 @@ The public Git repository contains an MIT license from the initial project commi
 
 All 160 recorded commits use three author identities that appear associated with the same GitHub username (`FekyBaz` / the `97516177+FekyBaz` noreply address). This is useful provenance evidence, not proof that a single legal person owns every contribution. An uncommitted V7 patch set is present in the checkout and has no committed author attribution. No CLA, DCO process, third-party source notice, or tracked icon/logo asset was found. Dataset and experiment provenance is mixed: the MARBERT experiment names its upstream model and says its evaluation set is synthetic, but no complete file-by-file rights inventory exists.
 
-PolyForm Noncommercial 1.0.0 permits noncommercial use, modification, and redistribution subject to its terms and notice requirements. It restricts commercial-purpose use and is not an OSI Open Source license. It includes a licensor patent grant and a patent-defense termination provision; it prohibits licensees from sublicensing/transferring their licenses. Maintainer-controlled commercial licensing of future releases is feasible only for rights the maintainer owns or has explicitly obtained, including through an appropriately reviewed contributor agreement. A DCO alone is insufficient for that broader relicensing authority.
+Under the unified MIT license, anyone may use, copy, modify, merge, publish, distribute, sublicense, and sell the software, subject to preserving the copyright and permission notice. Provenance questions still matter for accurate attribution and for confirming that all included material may be distributed under MIT. No relicense to a non-MIT or source-available license is proposed.
 
-For a local-only Stable 1.0, the current `extension/dist` build does not include the backend directory, but the extension itself includes a remote UI, a background fetch path, API URL settings, and `optional_host_permissions` for every HTTP/HTTPS origin. Simply omitting the backend is not enough. The release implementation should remove the remote feature from the Stable 1.0 extension package and test that no content text can leave the browser, while retaining backend source in the repository as separate experimental/developer code if desired.
+For a local-only Stable 1.0, the current `extension/dist` build does not include the backend directory. The extension classifies locally, keeps a `background.js` service worker for optional Ajr Layanqate3 cache prefetching and opt-in anonymous aggregate view counts, and sends no post or comment text over the network. Retain backend source in the repository as separate experimental/developer code if desired.
 
 ## 2. Repository baseline and contribution ownership inventory
 
@@ -33,10 +33,10 @@ For a local-only Stable 1.0, the current `extension/dist` build does not include
 |---|---|---|
 | Extension TypeScript, popup, CSS, tests, build scripts | History includes feature commits for the extension, e.g. `afeb44f` (reversible filtering), `0dc4387` (content discovery), `4320b34` (permissioned remote routing), and later rule/lifecycle work. Recorded Git authors are the identities above. | **Authorship evidence only.** Maintainer must confirm who wrote each contribution, whether any work was made for an employer/client, and whether any copied snippets exist. |
 | Backend package and tests | Added in commits including `c825655`, `83c324f`, and `9cabc79`; same recorded author identities. | **Authorship evidence only.** No separate contributor/assignment records checked. Backend is intended to remain outside the Stable 1.0 browser package. |
-| Evaluation corpora and V7 datasets | Tracked under `eval/`, `extension/src/*eval*`, and current dirty V7 files. V7 methodology describes small single-author synthetic examples; other corpora have their own reports/methods. | Synthetic wording does not establish who authored every example or whether quoted real content exists. Review corpora and annotation/source notes before relicensing or packaging. V7 remains uncommitted and must be preserved. |
+| Evaluation corpora and V7 datasets | Tracked under `eval/`, `extension/src/*eval*`, and current dirty V7 files. V7 methodology describes small single-author synthetic examples; other corpora have their own reports/methods. | Synthetic wording does not establish who authored every example or whether quoted real content exists. Review corpora and annotation/source notes before packaging or redistribution. V7 remains uncommitted and must be preserved. |
 | MARBERT experiment | `experiments/arabic-classifier/README.md` identifies `IbrahimAmin/marbertv2-finetuned-egyptian-hate-speech-classification`, a revision, and states weights stay in a local Hugging Face cache and are not in Git. The experiment is labeled evaluation-only. | **Upstream model is referenced, not included in the tracked tree per the experiment docs.** Verify that no weights or copied model code are included in any future archive; separately check the upstream model/dataset terms before redistributing their artifacts. |
 | Smoke fixtures and screenshots | `extension/smoke/fixture.html`, `scenarios.html`, Python harnesses are tracked. A failing screenshot exists only as ignored local output under `extension/smoke/artifacts/`. | Fixture authorship follows repository history only; inspect embedded text/image sources if packaging them. Ignored screenshots are not part of the tracked release source and should not be included automatically. |
-| Third-party code/assets | No tracked logo/icon/font/image asset, `NOTICE`, vendor directory, copied source attribution, or third-party source license file was found outside `node_modules`. The package lock covers development dependencies, not code shipped as vendored source. | **Not a complete provenance proof.** Run source/license scanning and review historical imports/snippets and any future artwork before a public relicensing. Retain third-party notices required by their own licenses. |
+| Third-party code/assets | No tracked logo/icon/font/image asset, `NOTICE`, vendor directory, copied source attribution, or third-party source license file was found outside `node_modules`. The package lock covers development dependencies, not code shipped as vendored source. | **Not a complete provenance proof.** Run source/license scanning and review historical imports/snippets and any future artwork before public distribution. Retain third-party notices required by their own licenses. |
 | Project name and identity | Name appears in README, manifest, docs and UI. No tracked logo asset or trademark policy/registration evidence was found. | Separate trademark and copyright from software licensing. Do not claim the name/logo is registered. Decide who controls project identity and who can approve its use. |
 
 No non-FekyBaz Git author identity appears in the inspected commit history. This does **not** prove there are no external contributions: pull-request patches, copied code, private branches, employer-owned work, AI-assisted work, and unrecorded design/data sources require maintainer review. Git author attribution is never treated here as proof of title.
@@ -52,40 +52,25 @@ A future license change can set terms for future releases and for newly authored
 **Verified:** MIT text is in current tree and in public branch history from commit `888e9c3`; public branches exist.  
 **Not verified:** binary/extension-store distribution, download counts, every downstream copy, sole ownership, and rights in all embedded data/code.
 
-## 4. PolyForm Noncommercial 1.0.0 assessment
+## 4. Unified MIT license
 
-Use the official, unmodified text from [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). The audit reviewed that text and the PolyForm project's [license overview](https://polyformproject.org/licenses) and [adoption guidance](https://polyformproject.org/why-adopt-polyform).
+The repository uses one license: **MIT**. `LICENSE` at the repository root contains the standard MIT grant, `README.md` states `License: MIT`, and `android/LICENSE` carries the same MIT terms for the Android app under `android/`. There is no `NOTICE` file and no separate non-MIT project license.
 
-- **Personal use:** expressly includes research, experiment/testing for public knowledge, study, private entertainment, hobbies, amateur pursuits, and religious observance when there is no anticipated commercial application.
-- **Noncommercial redistribution and modification:** allowed for permitted purposes; copies/derivatives must follow the license and recipients must receive the license text or its URL and any licensor-supplied plain-text `Required Notice:` lines. No such Required Notice line was found in the current MIT license; do not invent one. Provide the official license verbatim with source/binary distributions.
-- **Organizations:** charitable organizations, educational institutions, public research, public safety/health, environmental protection, and government institutions are listed as permitted regardless of funding source or funding obligations.
-- **Commercial use:** not permitted by this license. The proposed “commercial use requires separate permission” policy is compatible with offering a separate commercial agreement only if the licensor actually controls the rights needed for that agreement. PolyForm’s own adoption guidance notes that Noncommercial may suit licensors reserving commercial licenses.
-- **Patent provisions:** licensor grants a patent license for claims it can license that would be infringed by use; a written patent-infringement claim against the software triggers termination of the patent license under the text. This is not a broad assurance that every contributor has or grants patent rights.
-- **No sublicensing/transfer:** a licensee cannot sublicense or transfer its PolyForm license. This does not itself grant the project maintainer rights to sublicense contributors’ copyrighted contributions under a different commercial license; obtain those rights independently in a contributor agreement.
-- **OSI status:** PolyForm Noncommercial restricts commercial fields/purposes. The [Open Source Definition](https://opensource.org/osd) says a qualifying license must not restrict use in a field of endeavor, including business (criterion 6). Describe Tathabbut as **source-available**, not “open source,” if this is the selected license. Update README and other marketing/docs consistently after approval.
-- **Ambiguous cases for counsel/FAQ:** use by a for-profit employer for internal moderation; contractor use on behalf of a commercial client; use in an ad-supported or monetized browser profile; a nonprofit’s fee-based service; research sponsored by a company; distributing modified copies inside a business; and whether any particular deployment has an anticipated commercial application. The license includes examples but project-specific facts can matter.
+- **Rights granted:** use, copy, modify, merge, publish, distribute, sublicense, and sell the software, subject to including the copyright notice and permission notice in all copies or substantial portions of the software.
+- **No field-of-use restriction:** MIT is an OSI-approved open-source license and permits every lawful use, including commercial use.
+- **No proposed migration:** Earlier drafts explored other licensing models; those proposals are withdrawn. The project remains MIT.
+- **Dependency notices:** third-party development dependencies keep their own licenses; review their notices for any distributed artifact that bundles them.
+- **Attribution:** distributions should preserve the root `LICENSE` and copyright notice. Do not imply endorsement by the Tathabbut maintainers.
 
-This is a plain-language summary, not a substitute for the official terms. Do not edit the official text to explain these cases; put any project explanation in a separate FAQ reviewed by counsel.
+This is a plain-language summary, not a substitute for the license text.
 
-## 5. CLA versus DCO and commercial relicensing feasibility
+## 5. Contributions, ownership, and relicensing
 
-`CONTRIBUTING.md` describes principles, tests, privacy, and pull-request expectations, but has no CLA/DCO sign-off, copyright grant, or commercial relicensing clause. No `CLA` or `DCO` file/configuration was found.
+`CONTRIBUTING.md` describes principles, tests, privacy, and pull-request expectations. No CLA or DCO sign-off is currently required. Contributions submitted to the project are accepted under the repository's MIT License, and contributors retain copyright in their own work.
 
-A DCO is a certificate that a contributor has the right to submit a contribution under the indicated project license and understands the contribution is public; it is not a copyright assignment and does not, by itself, grant the maintainer a separate right to relicense that contribution under future proprietary/commercial terms. See the [DCO 1.1 text](https://developercertificate.org/).
+Git history is provenance evidence, not proof of legal title. The maintainer should still confirm that included code, datasets, and assets were authored or licensed in a way that permits MIT distribution. If a future relicensing question ever arises, it would require confirming the rights of every contributor and preserving the MIT rights already granted for existing copies; no such relicensing is currently planned or authorized.
 
-A counsel-reviewed **non-exclusive CLA** can preserve contributor copyright while granting the project maintainer the necessary rights. At a minimum, the agreement should clearly explain before submission and obtain:
-
-1. Contributor identity and a representation that the contributor has the right to submit the contribution, including relevant employer/contractor approvals and third-party license compatibility.
-2. A perpetual, worldwide, non-exclusive, irrevocable (subject to the agreement’s legal terms), royalty-free copyright license to reproduce, prepare derivative works, publicly display/perform, distribute, and otherwise use the contribution in source and binary forms.
-3. Explicit authority to sublicense and to offer/distribute the contribution as part of the project under the current noncommercial license **and** under other terms chosen by the maintainer, including separate commercial/proprietary licenses.
-4. An express statement that the contributor retains copyright ownership and is not assigning ownership; explain any attribution/notice handling.
-5. A clearly scoped patent grant for contributor-controlled claims, if intended, with termination and patent-assertion terms reviewed by counsel.
-6. How the agreement applies to prior contributions (only if the contributor affirmatively signs it); how future pull requests are covered; and what happens if a contribution is rejected or withdrawn.
-7. Contact, privacy, records retention, governing law/dispute terms, and an accessible copy/version of the agreement.
-
-A CLA does not cure code the contributor did not own or have authority to license. Maintain a per-contribution provenance record and do not accept third-party code unless compatible permission is documented. A CLA should be accepted and recorded before merging, not added retroactively without contributor assent.
-
-**Feasibility:** If the maintainer can establish ownership of existing code and receives the required explicit license grants for accepted contributions, separate commercial licensing can be feasible without taking copyright away from contributors. The current repository evidence alone does not establish that prerequisite. If future contributions are accepted only under PolyForm without a commercial relicensing CLA, the maintainer may lack rights to offer those contributions under different commercial terms. Obtain legal review of both the CLA and project license workflow before opening contributions under the new model.
+A CLA or DCO would only become relevant if the project later decided to pursue a different licensing model. Because the project is unified under MIT, no commercial relicensing agreement or separate commercial license is currently offered.
 
 ## 6. Trademark, attribution, and identity
 
@@ -132,46 +117,42 @@ This is a minimum change plan, not implementation authorization. Confirm exact p
 5. Are there contributions outside Git history (issues, pull-request patches, email, private branches), and were they incorporated? If so, obtain written permissions or exclude them from the future license until resolved.
 6. Has any packaged extension been uploaded to a browser store, sent to testers, or distributed through a drive/site? Identify exact archive/version, date, included license, and recipients if possible. MIT rights in copies already provided must be honored.
 7. Is any of the existing code already offered to the public by an employer/third party or under another license? Check `origin` and repository administration/ownership.
-8. Does the maintainer have authority to grant the patent rights in PolyForm and any intended CLA patent grant?
-9. Which commercial scenarios should require a separate license, and what user-facing examples will reduce ambiguity without altering PolyForm’s official text?
+8. Does the maintainer have authority to distribute all included material under the MIT License?
+9. Are any third-party notices or attribution requirements needed in a packaged distribution?
 10. What attribution, name, logo, and fork-renaming policy does the maintainer want? Is the name/logo registered anywhere? No evidence of registration was found in this repository audit.
-11. Will V7 uncommitted work be included in the first PolyForm release, excluded, or separately licensed? Resolve its authorship and rights before staging/committing/releasing it.
-12. Which jurisdictions govern the license/CLA, and should counsel review consumer, education, nonprofit, employer, and browser-store implications?
+11. Will the V7 uncommitted work be included in the next MIT release? Resolve its authorship and provenance before staging/committing/releasing it.
+12. Which jurisdictions govern the MIT License and any trademark policy, and should counsel review consumer, education, nonprofit, employer, and browser-store implications?
 
 ## 9. Prioritized implementation checklist
 
-### P0 — resolve before license migration or Stable 1.0
+### P0 — resolve before Stable 1.0
 
-- [ ] Confirm legal licensor and chain of title for all existing work, including employer/contractor obligations and imported/copied content.
-- [ ] Inventory past external contributions, artifacts, and user-facing releases. Preserve existing MIT notices and honor prior MIT grants; document any past ZIP/store distributions.
-- [ ] Decide how the uncommitted V7 work is owned and whether it belongs in the first future-license release; do not assume a Git identity for it.
-- [ ] Have counsel review the exact, unmodified PolyForm Noncommercial 1.0.0 text for the chosen licensor, jurisdiction, patent position, and intended commercial licensing model.
-- [ ] Have counsel prepare/review a non-exclusive CLA with explicit commercial sublicensing/relicensing authority; decide how to handle prior contributors and DCO/sign-off before accepting future work.
-- [ ] Agree Stable 1.0 release scope is local-only, then implement and verify the remote-feature/permission removal described in §7. Preserve `backend/` as experimental/developer source outside the Stable extension distribution.
-- [ ] Replace README’s “open-source” claim with “source-available” once the PolyForm terms apply; keep the old MIT release clearly labeled with its old terms.
+- [ ] Confirm authorship/provenance for all existing work, including employer/contractor obligations and imported/copied content, so it can be distributed under MIT.
+- [ ] Inventory past external contributions, artifacts, and user-facing releases. Preserve MIT notices; document any past ZIP/store distributions.
+- [ ] Decide how the uncommitted V7 work is owned and whether it belongs in the next MIT release; do not assume a Git identity for it.
+- [ ] Confirm the unified MIT License is included with any packaged distribution and that README/android licensing statements stay aligned with the root `LICENSE`.
+- [ ] Agree Stable 1.0 release scope is local-only, then implement and verify the remote-classifier removal and privacy disclosures described in §7. Preserve `backend/` as experimental/developer source outside the Stable extension distribution.
+- [ ] Keep README’s open-source and MIT statements accurate; do not describe the project as source-available or otherwise restricted.
 
 ### P1 — strongly recommended before public Stable 1.0
 
-- [ ] Add official PolyForm license text verbatim and make it available in source and every relevant distributed copy; carry any actual Required Notice lines unchanged.
 - [ ] Add the separate `TRADEMARKS.md` policy and Meta/Facebook non-affiliation statement; confirm brand control and attribution language.
-- [ ] Add contributor workflow: CLA is accepted before merge; check each PR’s provenance, employer authority, third-party compatibility, and license notice requirements.
+- [ ] Document contributor expectations under MIT; check each PR’s provenance, employer authority, third-party compatibility, and license notice requirements.
 - [ ] Produce a per-file/dependency/data provenance inventory; run a source and license scan on the exact release commit and final extension archive.
 - [ ] Update privacy/README/store materials to state local-only classification, synced preferences, required permissions, what does not leave the device, and backend exclusion.
-- [ ] Verify release artifact contents and add automated checks forbidding remote API UI, `optional_host_permissions`, remote fetch code, backend files, and undeclared third-party assets.
+- [ ] Verify release artifact contents and add automated checks forbidding remote API UI, `optional_host_permissions`, text-transmitting fetch code, backend files, and undeclared third-party assets.
 
-### P2 — can continue after the legal gate is clear
+### P2 — can continue after the release gate is clear
 
-- [ ] Publish a contributor-friendly FAQ with examples for ambiguous noncommercial/commercial cases, reviewed by counsel and clearly subordinate to the license text.
+- [ ] Publish contributor guidance that reflects the unified MIT License.
 - [ ] Keep independent V8 annotation/evaluation moving under documented provenance and consent, without changing frozen data or using evaluation examples as product user content.
 - [ ] Maintain an SBOM/dependency notice inventory for future packaged dependencies and update it when shipped materials change.
-- [ ] If community contributions expand, periodically reconcile Git authors, signed CLAs, source attributions, and release contents.
+- [ ] If community contributions expand, periodically reconcile Git authors, attributions, and release contents under MIT.
 
 ## 10. Final finding
 
-**Future PolyForm licensing: conditionally feasible, not cleared by current evidence.** The repository’s commit history appears to record one GitHub-associated contributor account, but it does not prove legal ownership, eliminate employer or source-license issues, or cover the current uncommitted V7 patch. Public branch history contains MIT terms; future license changes cannot withdraw the rights granted for copies already distributed under MIT.
+**Unified MIT licensing: current repository state.** Root `LICENSE`, `README.md`, and `android/LICENSE` all state MIT, and the public branches have carried MIT terms from the initial license commit. Contributors retain copyright in their contributions, and distributed copies must preserve the MIT copyright and permission notice. Provenance review remains useful to confirm that all included material may be distributed under MIT, but no relicensing is proposed.
 
-**Commercial relicensing: feasible only after rights are secured.** A DCO alone is insufficient. A carefully scoped, non-exclusive CLA can preserve contributor ownership while granting the maintainer explicit rights to sublicense and offer accepted contributions under separate commercial terms. Counsel must prepare/review it; this report does not supply a binding agreement.
-
-**Stable 1.0 local-only: achievable with a focused packaging and UI change.** The current product does not yet meet that scope because it exposes optional remote API settings and a text-transmitting fetch path with broad optional host permissions. Remove that path from the Stable package, keep backend code separate, and verify no outbound comment-text transfer in tests and the final artifact. Do not change classification behavior as part of that scope adjustment.
+**Stable 1.0 local-only: achievable with focused packaging and UI cleanup.** The extension classifies locally and sends no post or comment text over the network. Optional Ajr Layanqate3 integration is disclosed separately: locally cached 24-hour reminder cards and opt-in, default-off anonymous aggregate view counts. Keep backend code separate from the extension package and verify no outbound comment-text transfer in tests and the final artifact.
 
 **No license migration is authorized or performed by this audit.**

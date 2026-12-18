@@ -246,15 +246,38 @@ describe("popup save flow", () => {
     expect(saved.tathabbutSettings.hideNoise).toBe(false);
   });
 
-  it("keeps the hidden hate category in storage when saving", async () => {
-    storedSettings = { ...DEFAULT_SETTINGS, enabledCategories: ["harassment", "hate", "threats", "spam"] };
+  it("shows the hate category toggle and persists both off and on states", async () => {
     await loadPopupModule();
-    // The hate control is not in the popup until its taxonomy lands.
-    expect(document.querySelector('input[name="category"][value="hate"]')).toBeNull();
+    const hate = document.querySelector<HTMLInputElement>('input[name="category"][value="hate"]');
+    expect(hate).not.toBeNull();
+    expect(hate!.checked).toBe(true);
+    expect(text("cat-hate")).toBe("خطاب الكراهية والعنصرية");
+
+    hate!.checked = false;
+    (document.getElementById("save") as HTMLButtonElement).click();
+    await settle(150);
+    let saved = mocks().set.mock.calls.at(-1)?.[0] as { tathabbutSettings: { enabledCategories: string[] } };
+    expect(saved.tathabbutSettings.enabledCategories).toEqual(["harassment", "threats", "spam"]);
+
+    await switchLanguage("en");
+    hate!.checked = true;
+    (document.getElementById("save") as HTMLButtonElement).click();
+    await settle(150);
+    saved = mocks().set.mock.calls.at(-1)?.[0] as { tathabbutSettings: { enabledCategories: string[] } };
+    expect(saved.tathabbutSettings.enabledCategories).toEqual(["harassment", "hate", "threats", "spam"]);
+    expect(text("cat-hate")).toBe("Hateful or dehumanizing attacks");
+  });
+
+  it("loads the stored hate state instead of forcing it on", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, enabledCategories: ["harassment", "threats", "spam"] };
+    await loadPopupModule();
+    const hate = document.querySelector<HTMLInputElement>('input[name="category"][value="hate"]');
+    expect(hate).not.toBeNull();
+    expect(hate!.checked).toBe(false);
     (document.getElementById("save") as HTMLButtonElement).click();
     await settle(150);
     const saved = mocks().set.mock.calls.at(-1)?.[0] as { tathabbutSettings: { enabledCategories: string[] } };
-    expect(saved.tathabbutSettings.enabledCategories).toEqual(["harassment", "hate", "threats", "spam"]);
+    expect(saved.tathabbutSettings.enabledCategories).toEqual(["harassment", "threats", "spam"]);
   });
 
   it("clears a legacy API setting and revokes its saved optional host permission", async () => {
