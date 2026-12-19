@@ -380,7 +380,7 @@ const patterns: Record<Category, RegExp[]> = {
     /(?<!\p{L})يا\s+(?:اهبل|هبل[هة]?|متخلف[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
     // Whole-message standalone adjectives stay covered, but the same word in a
     // sentence ("هذا سؤال غبي", "أنا غبي أحيانا") is criticism or self-description.
-    /^[\s،,.!?؟]*(?:غبي[هة]?|فاشل[هة]?|جاهل)[\s،,.!?؟]*$/u,
+    /^\P{L}*(?:غبي[هة]?|فاشل[هة]?|جاهل)\P{L}*$/u,
     /(?<!\p{L})(?:اخرس|اسكت)(?:\s+يا\s+\S+)?(?!\p{L})/u,
     /(?<!\p{L})تبا\s+لك(?!\p{L})/u,
     /(?:عبقري\s+زمانك|عالم\s+زمانك|يا\s+سلام\s+علي\s+(?:الفهم|الذكاء)|ما\s+شاء\s+الله\s+علي\s+(?:الفهم|الذكاء)|فاهمه?\s+اوي|فاكر\s+نفسك\s+مين)/u,
@@ -562,6 +562,16 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "spam.credential-request"
   ]
 };
+
+export function ruleSources(): Array<{ category: Category; ruleId: string; pattern: RegExp }> {
+  const out: Array<{ category: Category; ruleId: string; pattern: RegExp }> = [];
+  for (const category of CATEGORIES) {
+    patterns[category].forEach((pattern, index) => {
+      out.push({ category, ruleId: RULE_IDS[category][index] ?? `${category}.${index + 1}`, pattern });
+    });
+  }
+  return out;
+}
 
 export function patternCount(category: Category): number {
   return patterns[category].length;
