@@ -597,6 +597,16 @@ export function classifyLocally(text: string): Classification {
     const harassmentText = ruleText.replace(AR_CONGRATULATION, " مبروك ");
     const matchText = category === "threats" ? threatText : category === "harassment" ? harassmentText : ruleText;
     let categoryMatched = false;
+    // Raw-text check for emoji slurs stripped by normalizeForRules (e.g. ك🐟).
+    if (category === "harassment" && /(?<!\p{L})ك\u{1F41F}/u.test(text)) {
+      categoryMatched = true;
+      matches.push({
+        ruleId: "harassment.ar-eg-emoji-fish-slur",
+        category,
+        specificity: "high",
+        reason: reasons[category]
+      });
+    }
     for (let index = 0; index < patterns[category].length; index += 1) {
       const pattern = patterns[category][index];
       if (!pattern.test(matchText)) continue;

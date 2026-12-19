@@ -50,22 +50,26 @@ const SEVERE_PROFANITY_TOKENS = [
   "بيتناك",
   "تتناك",
   "انيكك",
+  "انيك",
+  "ناك(?:وه|وها|ك|ه|هم)",
   `هنيك${AR_ENCLITIC}`,
   "منيك[هة]?",
-  "شرموط[هة]?",
+  "ش+ر+م+و+ط+[هة]?",
   "قحب[هة]?",
-  "لبو[هة]?",
+  "(?:يا\\s*|ي)?لبو[هة]?",
   "عاهر[هة]?",
   "داعر[هة]?",
   "زاني[هة]?",
-  "عرص",
-  "معرص[هة]?",
+  "ع+ر+ص",
+  "(?:ي|ال)?م?ع+ر+ص(?:ين|[هة])?",
   "تعريص",
   "خول",
   "خوال",
   "خوول[هة]?",
-  "ديوث",
-  "ديوس",
+  "(?:يا\\s*)?ديوث",
+  "(?:يا\\s*)?ديوس",
+  "موميسات",
+  "(?:يا\\s*بو|ابو)\\s+صورم",
   // «كسم» written as one token, «اكسم», reported from a real comment
   // («اكسم بلاه بحبك اوي»).
   "اكسم(?:ه|ك|ي|و)?",
@@ -96,7 +100,19 @@ const SEVERE_PROFANITY_TOKENS = [
   "خنيث",
   "خنثي",
   "منيك",
-  "ممحون",
+  "ممحون[هة]?",
+  "منسون",
+  "بضين",
+  "ظوبري",
+  "مص\\s+ظوبري",
+  "كوسم(?:ك|ين|ه|هم)?",
+  "ك+و+ث+م+(?:ك|ين|ه|هم)?",
+  "كسك",
+  "منتاك[هة]?",
+  "بتنتاك",
+  "هينيكك",
+  "ينيك",
+  "ناك\\s+امك",
   "خرا",
   "افشخك",
   "هفشخك",
@@ -123,6 +139,15 @@ const FAMILIAL_INSULT_ROOTS = [
   "معرص[هة]?",
   "خول",
   "قحب[هة]?",
+  "احب[هة]",
+  "عرض",
+  "مومس",
+  "زنا",
+  "فاجر[هة]",
+  "متنام[هة]",
+  "منتاك[هة]?",
+  "البو[هة]",
+  "بو[هة]",
   "لبو[هة]?",
   "عاهر[هة]?",
   // The plural form of the same slur, reported from a real comment
@@ -241,7 +266,9 @@ const TARGETED_EGYPTIAN_INSULT_LIST = [
   // train, «الاسم نكرة» is grammar, «الزبال» is the garbage collector.
   "غتيت[هة]?",
   "مسخ[هة]?",
-  "نكرة",
+  "نكر[هة]",
+  "عر[هة]",
+  "امع[هة]",
   "ساقط[هة]?",
   "دنيء|دني[هة]?",
   "وقح[هة]?",
@@ -254,7 +281,7 @@ const TARGETED_EGYPTIAN_INSULTS = TARGETED_EGYPTIAN_INSULT_LIST.join("|");
 // Third-person «رخيص» is ordinary price/quality talk ("هي رخيصة جدا"), so that
 // token stays second-person and vocative only.
 const TARGETED_EGYPTIAN_INSULTS_THIRD = TARGETED_EGYPTIAN_INSULT_LIST
-  .filter((token) => token !== "رخيص[هة]?")
+  .filter((token) => token !== "رخيص[هة]?" && token !== "علق")
   .join("|");
 
 // Exclamation-capable tokens: they express the speaker's feeling as often as
@@ -288,8 +315,8 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
     `|${TARGET_CUE}(?:\\s+\\S+){0,3}\\s+(?:${withArabicPrefixes(EXCLAMATION_TOKENS)})${WORD_END})`,
     "u"
   ),
-  // 2. Familial slurs: (يا)? (ابن|بنت|اولاد|ولاد|عيال) الـ... (including attached يابن/يابنت/يولاد)
-  new RegExp(`${WORD_START}(?:يا\\s*)?(?:ابن|بنت|اولاد|ولاد|عيال)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${WORD_END}`, "u"),
+  // 2. Familial slurs: (يا)? (ابن|بن|بنت|اولاد|ولاد|عيال) الـ... (including attached يابن/يابنت/يولاد)
+  new RegExp(`${WORD_START}(?:يا\\s*)?(?:ابن|بن|بنت|اولاد|ولاد|عيال)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${WORD_END}`, "u"),
   new RegExp(`${WORD_START}(?:يابن|يبن|يابنت|يولاد)\\s+(?:ال)?(?:${FAMILIAL_INSULT_ROOTS})${WORD_END}`, "u"),
   // 3. Cursing parents/religion: يلعن / ينعل + target, or الله يلعنك/ينعلكم، انعل اللي جابكم
   new RegExp(`${WORD_START}(?:(?:يلعن|ينعل|الله\\s+يلعن)\\s+(?:${CURSE_TARGETS})|الله\\s+(?:يلعن|ينعل)(?:ك|كم|هم|ه|ها)|(?:ي|ا)(?:ل|ن)عن\\s+(?:اللي|الي)\\s+جاب(?:ك|كم|هم|ه|ها))${WORD_END}`, "u"),
@@ -299,7 +326,7 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // attached pronoun forms (انك/انكي/انكم/انه/انها/انهم) carry the same
   // insult as انت: «برغم انك عبيط جدا» went through untouched while
   // «انت عبيط» hid.
-  new RegExp(`${WORD_START}${AR_NEGATION}(?:انت|انتي|انتو|انتوا|انتم|انك|انكي|انكم|انه|انها|انهم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
+  new RegExp(`${WORD_START}${AR_NEGATION}(?:انت|انتا|انتي|انتو|انتوا|انتم|انك|انكي|انكم|انه|انها|انهم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
   // 6. Third-person Egyptian insults (with negation guard)
   new RegExp(`${WORD_START}${AR_NEGATION}(?:هو|هي|هم|هما)\\s+(?:${TARGETED_EGYPTIAN_INSULTS_THIRD})${WORD_END}`, "u"),
   // 7. Standalone or demonstrative/nominal Egyptian Arabic put-downs (ساذج، جهل، خروف، فاشل ادج، الفشل بنفسه، قمة الفشل)
@@ -345,6 +372,23 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   new RegExp(
     `${WORD_START}(?:ابن|بن|بنت|ولاد|ولد)\\s+المعرض${WORD_END}`,
     "u"
+  ),
+  // 21. Field-report Batch 4 precision rules (emoji slur, contextual شمال,
+  // obfuscated sexual/family slurs, targeted علق, and explicit mother insults).
+  new RegExp(
+    `(?:${WORD_START}اوسخ\\s+منك${WORD_END}` +
+    `|${WORD_START}(?:عيل|واد)\\s+علق${WORD_END}` +
+    `|${WORD_START}(?:ال)?شرا\\s+ميط${WORD_END}` +
+    `|${WORD_START}(?:امك|اختك|مراتك|بنتك|المراه).{0,20}شمال${WORD_END}` +
+    `|${WORD_START}الشمال.{0,15}(?:امك|اختك|مراتك)${WORD_END}` +
+    `|${WORD_START}(?:ال)?zنا${WORD_END}` +
+    `|${WORD_START}ط\\*+\\s*امك${WORD_END}` +
+    `|${WORD_START}(?:امك\\s+(?:بكام|الوسخ[هة]?)|ابعتلي\\s+امك\\s+اعمل\\s+معاها|يحشرو?\\s+في\\s+امك)${WORD_END}` +
+    `|${WORD_START}بتدافع\\s+عن\\s+المومس${WORD_END}` +
+    `|${WORD_START}(?:شوف\\s+حد\\s+يركبك|البلد\\s+كلها\\s+ركبتها|امك.{0,20}(?:ف|في)\\s+العهر|\\(\\)\\s*امك)${WORD_END}` +
+    `|${WORD_START}(?:كsمك|(?:ال)?عرs|(?:ي|يا\\s*)?خوl|(?:ال)?mtnاك[هة]|الk\\s*حب[هة]|الاح\\*ب[هة]|ط\\*?ز(?:ها|ك|ه)?|(?:انت.{0,15}|يا\\s*)خو\\s+ل|عيل\\s+ع\\s+ل\\s+ق)${WORD_END}` +
+    `|${WORD_START}غير\\s+الخول${WORD_END})`,
+    "iu"
   )
 ];
 
@@ -375,5 +419,6 @@ export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
   "harassment.ar-eg-mental-health-target",
   "harassment.ar-eg-excrement-verb",
   "harassment.ar-eg-mockery-kha-run",
-  "harassment.ar-eg-ibn-almaarad"
+  "harassment.ar-eg-ibn-almaarad",
+  "harassment.ar-eg-field-batch-4"
 ];

@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const repo = process.argv[2];
 if (!repo) {
@@ -70,7 +71,7 @@ function boundLookbehinds(source) {
   return out;
 }
 
-const m = await import(policyPath);
+const m = await import(pathToFileURL(policyPath).href);
 const CATS = m.CATEGORIES;
 const esc = (s) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
 
