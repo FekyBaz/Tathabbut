@@ -563,6 +563,16 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
   ]
 };
 
+export function ruleSources(): Array<{ category: Category; ruleId: string; pattern: RegExp }> {
+  const out: Array<{ category: Category; ruleId: string; pattern: RegExp }> = [];
+  for (const category of CATEGORIES) {
+    patterns[category].forEach((pattern, index) => {
+      out.push({ category, ruleId: RULE_IDS[category][index] ?? `${category}.${index + 1}`, pattern });
+    });
+  }
+  return out;
+}
+
 export function patternCount(category: Category): number {
   return patterns[category].length;
 }
