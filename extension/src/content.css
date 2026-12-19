@@ -210,3 +210,139 @@
     color: #ff8a80;
   }
 }
+
+/* Pre-publish guard («وقفة قبل النشر»): calm banner beside a harmful composer.
+   Matches the Ajr notice palette (emerald accent) and never affects the
+   composer itself; only the publish button gets a paused visual state. */
+.tathabbut-composer-guard {
+  position: relative;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-inline-start: 3px solid #10b981;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.08);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: start;
+  filter: none;
+  opacity: 0.98;
+}
+.tathabbut-composer-guard:focus {
+  outline: none;
+}
+.tathabbut-composer-guard:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+.tathabbut-composer-guard-message {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.tathabbut-composer-guard-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tathabbut-composer-guard-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #f8f9fa;
+  color: #344054;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tathabbut-composer-guard-btn:hover {
+  background: #eaecf0;
+}
+.tathabbut-composer-guard-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.tathabbut-composer-guard-ajr {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.16);
+  color: #0b6b4f;
+}
+.tathabbut-composer-guard-ajr:hover {
+  background: rgba(16, 185, 129, 0.26);
+}
+.tathabbut-composer-guard-fallback {
+  flex-basis: 100%;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.tathabbut-composer-guard-fallback[hidden] {
+  display: none;
+}
+.tathabbut-composer-guard-pulse {
+  animation: tathabbut-composer-guard-pulse 600ms ease-out;
+}
+@keyframes tathabbut-composer-guard-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+}
+/* The publish button stays clickable (so the banner can explain the pause)
+   but reads as paused until the guard clears. */
+.tathabbut-guard-paused {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+@media (prefers-color-scheme: dark) {
+  .tathabbut-composer-guard {
+    background: #12231b;
+    border-color: #2ea06b;
+    border-inline-start-color: #2ea06b;
+    color: #e6f4ec;
+  }
+  .tathabbut-composer-guard-btn {
+    border-color: #3e4042;
+    background: #242526;
+    color: #e4e6eb;
+  }
+  .tathabbut-composer-guard-btn:hover {
+    background: #3a3b3c;
+  }
+  .tathabbut-composer-guard-ajr {
+    border-color: #2ea06b;
+    background: rgba(46, 160, 107, 0.2);
+    color: #b9f0d4;
+  }
+  .tathabbut-composer-guard-ajr:hover {
+    background: rgba(46, 160, 107, 0.3);
+  }
+}
+@media (max-width: 480px) {
+  .tathabbut-composer-guard {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  .tathabbut-composer-guard-btn {
+    min-height: 32px;
+    padding: 6px 14px;
+    font-size: 13px;
+  }
+}

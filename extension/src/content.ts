@@ -6,6 +6,7 @@ import { isValidUuid, nextAjrItem, prefetchAjrPool } from "./ajr";
 import { recordFeedback, type Verdict } from "./feedback";
 import { classifyNoise } from "./noise";
 import { DEFAULT_AXIS_SETTINGS, classifyAxis, decideAxisPolicy } from "./vulgarity-axis";
+import { createComposerGuard } from "./composer-guard";
 
 const ARTICLE_SELECTOR = '[role="article"]';
 // Semantic fallback units cover common web comments and standalone text blocks
@@ -1545,7 +1546,8 @@ async function loadSettings(): Promise<void> {
         replaceWithAjr: typeof candidate.replaceWithAjr === "boolean" ? candidate.replaceWithAjr : DEFAULT_SETTINGS.replaceWithAjr,
         ajrContributeViews: typeof candidate.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews,
         axisEnabled: typeof candidate.axisEnabled === "boolean" ? candidate.axisEnabled : DEFAULT_SETTINGS.axisEnabled,
-        hideNoise: typeof candidate.hideNoise === "boolean" ? candidate.hideNoise : DEFAULT_SETTINGS.hideNoise
+        hideNoise: typeof candidate.hideNoise === "boolean" ? candidate.hideNoise : DEFAULT_SETTINGS.hideNoise,
+        composerGuard: typeof candidate.composerGuard === "boolean" ? candidate.composerGuard : DEFAULT_SETTINGS.composerGuard
       };
       if (settings.replaceWithAjr) {
         void prefetchAjrPool();
@@ -1585,7 +1587,13 @@ async function loadSettings(): Promise<void> {
   document.querySelectorAll(".tathabbut-rehide").forEach((control) => control.remove());
   document.querySelectorAll("." + HIDDEN_CLASS).forEach((element) => reveal(element, "settings-change"));
   scan();
+  composerGuard.refresh();
 }
+
+const composerGuard = createComposerGuard({
+  getSettings: () => settings,
+  log: lifecycleLog
+});
 
 void loadSettings();
 
@@ -1610,6 +1618,7 @@ export function dispose(): void {
   if (disposed) return;
   disposed = true;
   cancelQueueRetry();
+  composerGuard.dispose();
   if (progressTimer !== undefined) {
     window.clearTimeout(progressTimer);
     progressTimer = undefined;

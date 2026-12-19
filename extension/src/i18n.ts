@@ -19,6 +19,11 @@ export interface LocaleStrings {
   ajrContributeViewsLabel: string;
   axisEnabledLabel: string;
   hideNoiseLabel: string;
+  composerGuardLabel: string;
+  composerGuardNotice: string;
+  composerGuardReplaceAjr: string;
+  composerGuardPostAnyway: string;
+  composerGuardCopiedFallback: string;
   categoriesLegend: string;
   categoryHarassment: string;
   categoryHate: string;
@@ -84,6 +89,11 @@ const en: LocaleStrings = {
   ajrContributeViewsLabel: "Contribute to Ajr Layanqate3 view counter (sends anonymous aggregate counts every 30 minutes only, with no text, links, or personal IDs)",
   axisEnabledLabel: "Count vulgar and mocking comments (review only — nothing is hidden by this)",
   hideNoiseLabel: "Hide comments that are only a long repeated token (هههه، 😂😂، !!!) — noise, not abuse",
+  composerGuardLabel: "Pre-publish guard (pause before posting harmful text)",
+  composerGuardNotice: "Tathabbut pause: This text may contain harmful language.",
+  composerGuardReplaceAjr: "Replace with dhikr",
+  composerGuardPostAnyway: "Post anyway",
+  composerGuardCopiedFallback: "Dhikr copied — paste to replace",
   categoriesLegend: "Filter categories",
   categoryHarassment: "Personal insults / harassment",
   categoryHate: "Hateful or dehumanizing attacks",
@@ -149,6 +159,11 @@ const ar: LocaleStrings = {
   ajrContributeViewsLabel: "المساهمة في عدّاد ظهورات أجر لا ينقطع (يرسل أرقاماً مجمّعة مجهولة كل 30 دقيقة فقط، دون أي نصوص أو روابط أو معرّفات شخصية)",
   axisEnabledLabel: "عدّ التعليقات السوقية والمستفزّة (مراجعة فقط — لا يُخفى بها شيء)",
   hideNoiseLabel: "إخفاء التعليقات التي ليست إلا تكراراً طويلاً لحرف أو رمز (هههه، 😂😂، !!!) — ضوضاء وليست إساءة",
+  composerGuardLabel: "وقفة قبل النشر (تنبيه عند كتابة نص مسيء)",
+  composerGuardNotice: "وقفة تَثَبُّت: النص قد يحتوي على عبارة مسيئة.",
+  composerGuardReplaceAjr: "استبدال بذكر",
+  composerGuardPostAnyway: "نشر على أي حال",
+  composerGuardCopiedFallback: "تم نسخ الذكر — الصقه بدلاً من النص",
   categoriesLegend: "أنواع المحتوى المحجوب",
   categoryHarassment: "الشتائم والإهانات الشخصية",
   categoryHate: "خطاب الكراهية والعنصرية",

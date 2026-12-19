@@ -56,6 +56,13 @@ export interface UserSettings {
    */
   hideNoise?: boolean;
   /**
+   * Pre-publish guard («وقفة قبل النشر»). When on, typing harmful text into a
+   * Facebook composer shows a local pause banner before posting. Everything is
+   * classified on this device and the banner can be dismissed or replaced with
+   * dhikr; nothing is ever sent anywhere.
+   */
+  composerGuard?: boolean;
+  /**
    * Second axis (vulgarity / mockery) review. When on, matching comments are
    * counted and surfaced in the popup but never hidden: hiding is opt-in and
    * not exposed by the popup.
@@ -71,6 +78,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   replaceWithAjr: false,
   ajrContributeViews: false,
   hideNoise: true,
+  composerGuard: true,
   axisEnabled: true
 };
 

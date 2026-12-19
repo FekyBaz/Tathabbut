@@ -193,6 +193,7 @@ describe("popup save flow", () => {
         ajrContributeViews: false,
         axisEnabled: true,
         hideNoise: true,
+        composerGuard: true,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.71,
         language: "en"
@@ -215,6 +216,7 @@ describe("popup save flow", () => {
         ajrContributeViews: false,
         axisEnabled: true,
         hideNoise: true,
+        composerGuard: true,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.85,
         language: "ar"
@@ -266,6 +268,7 @@ describe("popup save flow", () => {
       ajrContributeViews: false,
       axisEnabled: true,
       hideNoise: true,
+      composerGuard: true,
       enabledCategories: ["harassment", "hate", "threats", "spam"],
       threshold: 0.85,
       language: "en"
@@ -337,5 +340,52 @@ describe("popup language", () => {
     expect(syncSet()).toHaveBeenCalledWith(
       expect.objectContaining({ tathabbutSettings: expect.objectContaining({ threshold: 0.85 }) })
     );
+  });
+});
+
+describe("popup pre-publish guard toggle", () => {
+  function savedComposerGuard(): boolean | undefined {
+    const chromeApi = (globalThis as unknown as {
+      chrome: { storage: { sync: { set: ReturnType<typeof vi.fn> } } };
+    }).chrome;
+    const calls = vi.mocked(chromeApi.storage.sync.set).mock.calls;
+    const last = calls.at(-1)?.[0] as { tathabbutSettings?: { composerGuard?: boolean } } | undefined;
+    return last?.tathabbutSettings?.composerGuard;
+  }
+
+  it("renders the localized label in Arabic and English", async () => {
+    await loadPopupModule();
+    expect(text("composerGuardLabel")).toBe("وقفة قبل النشر (تنبيه عند كتابة نص مسيء)");
+    await switchLanguage("en");
+    expect(text("composerGuardLabel")).toBe("Pre-publish guard (pause before posting harmful text)");
+  });
+
+  it("defaults on and reflects a saved off state", async () => {
+    await loadPopupModule();
+    const checkbox = document.getElementById("composerGuard") as HTMLInputElement;
+    expect(checkbox).not.toBeNull();
+    expect(checkbox.checked).toBe(true);
+
+    storedSettings = { ...DEFAULT_SETTINGS, composerGuard: false };
+    await loadPopupModule();
+    expect((document.getElementById("composerGuard") as HTMLInputElement).checked).toBe(false);
+
+    storedSettings = { ...DEFAULT_SETTINGS, composerGuard: true };
+    await loadPopupModule();
+    expect((document.getElementById("composerGuard") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("persists on/off changes when saving", async () => {
+    await loadPopupModule();
+    const checkbox = document.getElementById("composerGuard") as HTMLInputElement;
+    checkbox.checked = false;
+    (document.getElementById("save") as HTMLButtonElement).click();
+    await settle(150);
+    expect(savedComposerGuard()).toBe(false);
+
+    checkbox.checked = true;
+    (document.getElementById("save") as HTMLButtonElement).click();
+    await settle(150);
+    expect(savedComposerGuard()).toBe(true);
   });
 });

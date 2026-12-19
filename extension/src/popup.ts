@@ -23,6 +23,7 @@ const replaceWithAjr = byId<HTMLInputElement>("replaceWithAjr");
 const ajrContributeViews = byId<HTMLInputElement>("ajrContributeViews");
 const axisEnabled = byId<HTMLInputElement>("axisEnabled");
 const hideNoise = byId<HTMLInputElement>("hideNoise");
+const composerGuard = byId<HTMLInputElement>("composerGuard");
 const threshold = byId<HTMLInputElement>("threshold");
 const thresholdValue = byId<HTMLElement>("thresholdValue");
 const status = byId<HTMLElement>("status");
@@ -64,6 +65,7 @@ function settingsFromStored(value: unknown): UserSettings {
     ajrContributeViews: typeof candidate?.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews,
     axisEnabled: typeof candidate?.axisEnabled === "boolean" ? candidate.axisEnabled : DEFAULT_SETTINGS.axisEnabled,
     hideNoise: typeof candidate?.hideNoise === "boolean" ? candidate.hideNoise : DEFAULT_SETTINGS.hideNoise,
+    composerGuard: typeof candidate?.composerGuard === "boolean" ? candidate.composerGuard : DEFAULT_SETTINGS.composerGuard,
     enabledCategories: Array.isArray(candidate?.enabledCategories)
       ? candidate.enabledCategories.filter((item): item is Category =>
           DEFAULT_SETTINGS.enabledCategories.includes(item as Category))
@@ -100,6 +102,7 @@ function renderTexts(): void {
   byId("ajrContributeViewsLabel").textContent = strings.ajrContributeViewsLabel;
   byId("axisEnabledLabel").textContent = strings.axisEnabledLabel;
   byId("hideNoiseLabel").textContent = strings.hideNoiseLabel;
+  byId("composerGuardLabel").textContent = strings.composerGuardLabel;
   byId("categoriesLegend").textContent = strings.categoriesLegend;
   byId("cat-harassment").textContent = strings.categoryHarassment;
   const catHate = document.getElementById("cat-hate");
@@ -252,6 +255,7 @@ async function load(): Promise<void> {
     ajrContributeViews.checked = Boolean(value.ajrContributeViews);
     axisEnabled.checked = value.axisEnabled !== false;
     hideNoise.checked = value.hideNoise !== false;
+    composerGuard.checked = value.composerGuard !== false;
     threshold.value = String(thresholdToSensitivity(value.threshold));
     languageSelect.value = lang;
     document.querySelectorAll<HTMLInputElement>('input[name="category"]').forEach((input) => {
@@ -280,6 +284,7 @@ byId<HTMLButtonElement>("save").addEventListener("click", async () => {
       ajrContributeViews: ajrContributeViews.checked,
       axisEnabled: axisEnabled.checked,
       hideNoise: hideNoise.checked,
+      composerGuard: composerGuard.checked,
       enabledCategories: selectedCategories(stored),
       threshold: sensitivityToThreshold(Number(threshold.value)),
       language: pickLanguage(languageSelect.value)
