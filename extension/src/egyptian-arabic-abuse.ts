@@ -101,14 +101,10 @@ const SEVERE_PROFANITY_TOKENS = [
   "افشخك",
   "هفشخك",
   "فشختك",
-  // Forms seen in the field with no benign collision in our corpora. Their value
-  // is unmeasured until a field session catches one in a post that should
-  // collapse; each is anchored so it cannot match inside a longer word.
-  // «خخخمسة» is deliberately absent: normalizeForRules collapses 3+ identical
-  // letters, so it reaches the rules as «خمسة» and no token can see it.
-  "فشخ\\s+الجبه[هة]",
-  "فشخنة\\s+الاهلي",
-  "نقيب\\s+المعرضين"
+  // «فشخ الجبهه», «فشخنة الاهلي» and «نقيب المعرضين» were here for one cycle and
+  // are gone: with no target requirement they hid ordinary sports commentary
+  // («فشخنة الاهلي امبارح كانت قاسية») at 0.93. A phrase with no target and no
+  // measured field value buys a false positive and nothing else.
 ].join("|");
 
 // Familial insult constructions: ابن/بنت/ولاد/عيال + [ال] + insult
