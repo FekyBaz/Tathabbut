@@ -5,7 +5,8 @@ User privacy, filtering integrity, browser functionality, settings, and accessib
 
 | Threat | Mitigation |
 |---|---|
-| Extracted content sent to an external classification service | The Stable extension has no remote classifier, external endpoint configuration, background service worker, or optional host permissions. Artifact checks reject network transports and remote-classification markers. |
+| Extracted content sent to an external classification service | All filtering runs 100% locally in the browser; no post/comment text, author names, or Facebook URLs ever leave the device. The MV3 package uses a `background.js` service worker with `storage` and `alarms` permissions only, with no remote classifier and no optional host permissions. |
+| Optional reminder/view-count integration leaking user data | When `replaceWithAjr` is enabled, approved public reminders are fetched from `https://ajr-layanqate3.vercel.app` and cached locally for 24 hours (`credentials: "omit"`, `referrerPolicy: "no-referrer"`). Anonymous batched view counts (`ajrContributeViews`) are strictly opt-in (`default: false`), flushed via `chrome.alarms` only when enabled, and transmit only `{ "<submission_uuid>": count }` with zero page text or Facebook context. |
 | Overbroad page access | Static host access is limited to HTTPS Facebook hosts; content selectors operate on visible supported text. |
 | False positives or false negatives | Conservative local patterns, user settings, REVIEW behavior, manual reveal, regression tests, and evaluation reports. |
 | Facebook DOM changes | Defensive selectors and synthetic fixtures; live compatibility remains unverified until manual browser testing. |

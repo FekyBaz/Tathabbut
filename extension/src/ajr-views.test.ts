@@ -178,4 +178,47 @@ describe("Ajr views batching and Snapshot & Subtract", () => {
     expect(b).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("rejects invalid UUIDs and ignores recording when ajrContributeViews is false or unset", async () => {
+    const validUuid = "77777777-7777-4777-8777-777777777777";
+    const storage = makeStorageMock({
+      tathabbutSettings: { ...DEFAULT_SETTINGS, replaceWithAjr: true }
+    });
+    vi.stubGlobal("chrome", { storage: { local: storage.local } });
+
+    expect(await recordPendingView("not-a-uuid")).toBe(false);
+    expect(await recordPendingView(validUuid)).toBe(false);
+    expect(storage.store[AJR_PENDING_VIEWS_KEY]).toBeUndefined();
+  });
+
+  it("returns false from prefetchAjrCacheSingleWriter when disabled or when fetch throws", async () => {
+    const disabledStorage = makeStorageMock({
+      tathabbutSettings: { ...DEFAULT_SETTINGS, replaceWithAjr: false }
+    });
+    vi.stubGlobal("chrome", { storage: { sync: disabledStorage.local, local: makeStorageMock().local } });
+    const neverFetch = vi.fn();
+    expect(await prefetchAjrCacheSingleWriter(neverFetch as unknown as typeof fetch)).toBe(false);
+    expect(neverFetch).not.toHaveBeenCalled();
+
+    const enabledStorage = makeStorageMock({
+      tathabbutSettings: { ...DEFAULT_SETTINGS, replaceWithAjr: true }
+    });
+    vi.stubGlobal("chrome", { storage: { sync: enabledStorage.local, local: makeStorageMock().local } });
+    const throwingFetch = vi.fn(async () => { throw new Error("network down"); });
+    expect(await prefetchAjrCacheSingleWriter(throwingFetch as unknown as typeof fetch)).toBe(false);
+  });
+
+  it("applies backoff and preserves pending views when fetch throws during flush", async () => {
+    const uuid = "88888888-8888-4888-8888-888888888888";
+    const localStorage = makeStorageMock({
+      tathabbutSettings: { ...DEFAULT_SETTINGS, replaceWithAjr: true, ajrContributeViews: true },
+      [AJR_PENDING_VIEWS_KEY]: { [uuid]: 3 }
+    });
+    vi.stubGlobal("chrome", { storage: { local: localStorage.local } });
+
+    const throwingFetch = vi.fn(async () => { throw new Error("offline"); });
+    expect(await flushPendingViews(throwingFetch as unknown as typeof fetch)).toBe(false);
+    expect(localStorage.store[AJR_PENDING_VIEWS_KEY]).toEqual({ [uuid]: 3 });
+    expect(typeof localStorage.store[AJR_NEXT_FLUSH_AT_KEY]).toBe("number");
+  });
 });

@@ -8,7 +8,7 @@ Automated checks cannot reproduce Facebook's live DOM, a logged-in profile, brow
 - [ ] Install the same package in Brave from `brave://extensions/`.
 - [ ] Enable Tathabbut and confirm the browser reports no manifest or script errors.
 - [ ] Confirm the popup has no API URL or remote classification controls.
-- [ ] Confirm the installed package manifest has only `storage` and Facebook host access; no optional origins or background service worker.
+- [ ] Confirm the installed package manifest has only `storage`, `alarms`, and Facebook host access, plus the `background.js` service worker; no optional origins.
 - [ ] Confirm default filtering is on, all four categories are selected, and the threshold is 85%.
 
 ## Local filtering behavior
@@ -32,7 +32,7 @@ Use self-authored or otherwise consent-safe examples only.
 
 ## Platform coverage record
 
-For each browser, record PASS / FAIL / NOT TESTED for install, popup, local filtering, reveal, settings persistence, long-feed behavior, console errors, and service-worker errors (the local package should not have a service worker). A successful synthetic fixture run is not live Facebook validation. Do not claim Facebook compatibility unless the relevant checks were performed against a real logged-in test profile.
+For each browser, record PASS / FAIL / NOT TESTED for install, popup, local filtering, reveal, settings persistence, long-feed behavior, console errors, and `background.js` service-worker errors. A successful synthetic fixture run is not live Facebook validation. Do not claim Facebook compatibility unless the relevant checks were performed against a real logged-in test profile.
 
 ## Development-only lifecycle diagnostics
 
