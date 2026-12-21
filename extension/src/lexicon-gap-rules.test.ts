@@ -10,15 +10,24 @@ function action(text: string): string {
 // must stay allowed.
 describe("lexicon gaps added from the field list", () => {
   it.each([
-    "فشخ الجبهه",
-    "فشخ الجبهة",
-    "فشخنة الاهلي",
-    "نقيب المعرضين",
     "يا مومسة",
     "انت مومس",
     "مومسات يا مومسات"
   ])("hides %s", (text) => {
     expect(action(text)).toBe("HIDE");
+  });
+
+  // The three phrase rules this file used to assert are gone: with no target
+  // requirement they hid ordinary sports commentary at 0.93.
+  it.each([
+    "فشخ الجبهه",
+    "فشخنة الاهلي",
+    "نقيب المعرضين",
+    "فشخنة الاهلي امبارح كانت قاسية",
+    "نقيب المعرضين قال كلمة في الافتتاح",
+    "فشخوا الفريق في الشوط التاني"
+  ])("allows %s now that the phrase rules are gone", (text) => {
+    expect(action(text)).toBe("ALLOW");
   });
 
   it.each([

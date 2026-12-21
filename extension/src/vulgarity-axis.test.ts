@@ -134,7 +134,7 @@ describe("negative regression sets are hard assertions", () => {
     expect(firedOn).toEqual([]);
   });
 
-  it("does not fire on the independent 243-sentence benign corpus", () => {
+  it("does not fire on the independent benign corpus", () => {
     const firedOn = benignSentences.filter((text) => decide(text).action !== "ALLOW");
     console.log(
       "axis independent benign corpus false positives", firedOn.length + "/" + benignSentences.length,
