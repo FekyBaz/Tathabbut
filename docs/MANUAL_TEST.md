@@ -25,6 +25,9 @@ Use self-authored or otherwise consent-safe examples only.
 - [ ] Observe a long feed for responsiveness, memory growth, and queue backpressure.
 - [ ] Inspect the page console for errors and confirm no Tathabbut network request sends extracted content.
 - [ ] Confirm the old API URL setting is removed on first popup open after upgrading; note any permission cleanup warning.
+- [ ] Add a custom keyword in the popup, confirm it appears as a removable chip with the `1/50` counter, reload the popup, and confirm the keyword is still there.
+- [ ] Confirm a comment containing that keyword is hidden with the same notice, reveal button and verdict control as a rule hide, that the popup's **Last outcome** reads as a custom keyword, and that reveal and re-hide both work.
+- [ ] Confirm the keyword does not hide a different word that merely contains it, and that removing the chip brings the item back on the next scan.
 - [ ] On a hidden item, answer the verdict control ("صح" or "غلط") and confirm it turns into a short confirmation and cannot be answered twice.
 - [ ] Confirm the reveal button still works after answering, and that the exported JSON (popup → "تصدير الأحكام") contains the hidden text, the verdict, and the rule identifiers, with no URL, author, or account data.
 - [ ] Confirm the export warning is visible next to the export button in both Arabic and English.
