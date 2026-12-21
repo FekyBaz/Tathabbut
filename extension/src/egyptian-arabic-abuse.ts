@@ -101,14 +101,10 @@ const SEVERE_PROFANITY_TOKENS = [
   "افشخك",
   "هفشخك",
   "فشختك",
-  // Forms seen in the field with no benign collision in our corpora. Their value
-  // is unmeasured until a field session catches one in a post that should
-  // collapse; each is anchored so it cannot match inside a longer word.
-  // «خخخمسة» is deliberately absent: normalizeForRules collapses 3+ identical
-  // letters, so it reaches the rules as «خمسة» and no token can see it.
-  "فشخ\\s+الجبه[هة]",
-  "فشخنة\\s+الاهلي",
-  "نقيب\\s+المعرضين"
+  // «فشخ الجبهه», «فشخنة الاهلي» and «نقيب المعرضين» were here for one cycle and
+  // are gone: with no target requirement they hid ordinary sports commentary
+  // («فشخنة الاهلي امبارح كانت قاسية») at 0.93. A phrase with no target and no
+  // measured field value buys a false positive and nothing else.
 ].join("|");
 
 // Familial insult constructions: ابن/بنت/ولاد/عيال + [ال] + insult
@@ -312,7 +308,10 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   new RegExp(`${WORD_START}(?:و)?(?:انت|انتي|انتم|انتوا)\\s+(?:اصلا\\s+)?(?:\\S+\\s+)?(?:مبتفهمش|مابتفهمش|مش\\s+بتفهم|ما\\s+بتفهمش|متفهمش|مش\\s+فاهم\\s+حاج[هة]?)${WORD_END}`, "u"),
   new RegExp(`${WORD_START}يا\\s+ع(?:ا)?ديم\\s+(?:الفهم|التربي[هة]|الادب|الكرام[هة]|الدم)${WORD_END}`, "u"),
   // 10. Insult + vocative name (غبي ياحسن، خرونج ياحسام)
-  new RegExp(`${WORD_START}(?:غبي|اهبل|فاشل|حمار|عبيط|تيس|خروف|خرونج|ندل|حقير|وسخ|موكوس)\\s+يا\\s*\\p{Script=Arabic}+${WORD_END}`, "u"),
+  // Insult + vocative name («غبي يا حسن»). «يا جماعة / يا شباب / يا رجالة / يا جدعان /
+  // يا ناس» is group address, not a named target: «هو انا عبيط يا جماعه ولا اهبل»
+  // is self-directed and was hidden by this rule reading the crowd word as a name.
+  new RegExp(`${WORD_START}(?:غبي|اهبل|فاشل|حمار|عبيط|تيس|خروف|خرونج|ندل|حقير|وسخ|موكوس)\\s+يا\\s*(?!جماع|شباب|رجال|جدعان|ناس|ولاد|عيال|اصحاب|خوان|اهل)\\p{Script=Arabic}+${WORD_END}`, "u"),
   // 11. Oath / copula + insult (والله غبي، كان غبي جدا)
   new RegExp(`${WORD_START}(?:والله|فعلا|بجد|كان|طلع|بقي)\\s+(?:انك\\s+|انه\\s+)?${AR_NEGATION}(?:غبي|اهبل|فاشل|حمار|عبيط|متخلف|حقير|ندل|موكوس|تيس)${WORD_END}`, "u"),
   // 12. Human-targeted بهايم (keeps livestock/market contexts safe)
