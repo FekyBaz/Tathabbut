@@ -33,7 +33,7 @@ start with the popup — no console commands needed.
 - `scan { articles }`: `0` on a feed means the selector does not match the
   current Facebook DOM.
 - `mutations { batches, affected }`, `classify { mode, labels }`.
-- `decision` / `skip` with reasons: `rule-match`, `no-rule-match`,
+- `decision` / `skip` with reasons: `custom-term`, `rule-match`, `no-rule-match`,
   `below-threshold`, `category-disabled`, `filter-disabled`, `empty-text`,
   `unchanged`, `queue-full`.
 
