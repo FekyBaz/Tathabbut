@@ -24,6 +24,18 @@ If the user configures an API URL, the extension can send the text snippet and s
 - Validates request length and categories.
 - Uses deterministic local rules in this starter; no external model SDK is currently called.
 
+## Custom muted keywords (user layer)
+- Stored in `chrome.storage.sync` under `tathabbutSettings.customBlockedTerms`; no network path.
+- `extension/src/custom-terms.ts` owns normalization, de-duplication and matching. It imports the
+  shared normalizer from `policy.ts` and adds only what a user keyword needs (ة → ه, lowercasing);
+  it never edits a rule table, threshold or lexicon.
+- The content script attaches the matched term to the local `Classification` (`customTerm`), so
+  `decidePolicy` returns `HIDE` with reason `custom-term` and rule id `custom.term` through exactly
+  the same path as a rule hit: narrowing, hide notice, Ajr card, manual reveal, re-hide, verdicts.
+- A keyword outranks categories, threshold and the noise switch, and is still gated by the master
+  `enabled` switch. Android is unaffected: the generated rule port and its drift gate read only the
+  rule sources.
+
 ## Classification contract
 Request:
 ```json

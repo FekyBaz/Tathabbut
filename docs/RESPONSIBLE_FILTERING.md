@@ -13,6 +13,13 @@ The same words can be used in abuse, quotation, reporting, education, satire, re
 - Dialectal, spelling, and transliteration variation mishandled.
 - Heated conversation treated as equally harmful without context.
 
+## Your own mute list
+A custom keyword is not a judgement about an author either: it is a preference ("I do not want to read
+this word"). It hides with the same reversible notice and reveal control, it is never counted as abuse,
+and it never changes what the classifier decides for anyone else. Because it is literal, a term can
+only match the text you asked for — but it will also hide respectful uses of that word, including
+someone's name, which is why the list is yours, visible in the popup, and removable one term at a time.
+
 ## Safeguards
 - User-controlled categories and threshold.
 - Conservative defaults and reversible hiding.

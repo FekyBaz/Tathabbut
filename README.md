@@ -16,6 +16,7 @@
 - **100% Local Classification · تصنيف محلي بالكامل:** All text extraction, normalization, and classification run locally in your browser. No post text, comment text, author names, or Facebook URLs ever leave your device.
 - **Arabic, Egyptian Dialect, Arabizi & English · دعم العربية واللهجة المصرية والفرانكو:** Dedicated rules for Egyptian Arabic profanity, obfuscated/split letters, Arabizi, threats, hate speech, and scam/spam patterns.
 - **Tiered Sensitivity & Controls · حساسية حجب متدرجة:** Adjust blocking sensitivity (`50%–100%`), toggle categories, and reveal or re-hide any item with one click.
+- **Your Own Muted Keywords · كلماتك المخصصة للحجب:** Up to 50 words or phrases of your own, matched locally as whole words with Arabic spelling variants (أ/ا, ة/ه) and English case-insensitivity, and hidden through the same reversible notice. Literal matching only — a term is never treated as a pattern, and the list is kept in `chrome.storage.sync` with your other preferences.
 - **Optional Ajr Layanqate3 Integration · تكامل اختياري مع أجر لا ينقطع:** Optionally replace hidden content with verified reminders from [أجر لا ينقطع (Ajr Layanqate3)](https://github.com/FekyBaz/ajr_layanqate3) cached locally for 24 hours.
 - **Dark & Light Mode + Local Diagnostics · الوضع الداكن والفاتح وسجل فحص محلي:** Supports Dark/Light themes and an opt-in local-only diagnostic counter (numbers only, no text).
 
