@@ -11,6 +11,11 @@
       .muted { color: #5b6470; margin: 0 0 16px; }
       label { display: block; margin: 10px 0; }
       input[type="url"] { box-sizing: border-box; width: 100%; padding: 8px; }
+      #customTermInput { box-sizing: border-box; flex: 1 1 auto; min-width: 0; padding: 8px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+      .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border: 1px solid #c6cbd1; border-radius: 999px; background: #f5f6f7; }
+      .chip-text { overflow-wrap: anywhere; }
+      .chip-remove { padding: 0 2px; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1; cursor: pointer; }
       input[type="range"] { width: 100%; }
       select { padding: 8px; }
       button { padding: 8px 12px; cursor: pointer; }
@@ -26,6 +31,9 @@
         .muted, .diag dt { color: #b0b3b8; }
         fieldset { border-color: #3e4042; }
         select, button { background: #242526; color: #e4e6eb; border: 1px solid #3e4042; border-radius: 6px; }
+        #customTermInput { background: #242526; color: #e4e6eb; border: 1px solid #3e4042; border-radius: 6px; }
+        .chip { background: #242526; border-color: #3e4042; }
+        .chip-remove { background: transparent; border: 0; color: #e4e6eb; }
       }
     </style>
   </head>
@@ -45,6 +53,17 @@
     </fieldset>
     <label for="threshold"><span id="thresholdLabel"></span> <strong id="thresholdValue">85%</strong></label>
     <input id="threshold" type="range" min="50" max="99" value="85" />
+    <fieldset>
+      <legend id="customTermsLegend"></legend>
+      <p class="muted" id="customTermsHint"></p>
+      <div class="row">
+        <input id="customTermInput" type="text" maxlength="60" autocomplete="off" spellcheck="false" dir="auto" />
+        <button id="customTermAdd" type="button"></button>
+      </div>
+      <p class="muted"><span id="customTermCount">0/50</span></p>
+      <ul class="chips" id="customTermChips"></ul>
+      <p class="muted" id="customTermEmpty"></p>
+    </fieldset>
     <label for="language" id="languageLabel"></label>
     <select id="language">
       <option value="ar" id="lang-ar"></option>

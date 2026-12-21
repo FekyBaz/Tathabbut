@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "./policy";
 import { STATUS_KEY } from "./diagnostics";
 import popupHtml from "./popup.html?raw";
+import { MAX_CUSTOM_TERMS } from "./custom-terms";
+import { t } from "./i18n";
 
 function popupBodyHtml(): string {
   const match = popupHtml.match(/<body>([\s\S]*)<\/body>/);
@@ -195,7 +197,8 @@ describe("popup save flow", () => {
         hideNoise: true,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.71,
-        language: "en"
+        language: "en",
+        customBlockedTerms: []
       }
     });
     expect(text("status")).toContain("Local-only");
@@ -217,7 +220,8 @@ describe("popup save flow", () => {
         hideNoise: true,
         enabledCategories: ["harassment", "hate", "threats", "spam"],
         threshold: 0.85,
-        language: "ar"
+        language: "ar",
+        customBlockedTerms: []
       }
     });
   });
@@ -268,7 +272,8 @@ describe("popup save flow", () => {
       hideNoise: true,
       enabledCategories: ["harassment", "hate", "threats", "spam"],
       threshold: 0.85,
-      language: "en"
+      language: "en",
+      customBlockedTerms: []
     });
     const chromeApi = (globalThis as unknown as {
       chrome: { permissions: { contains: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> } };
@@ -337,5 +342,198 @@ describe("popup language", () => {
     expect(syncSet()).toHaveBeenCalledWith(
       expect.objectContaining({ tathabbutSettings: expect.objectContaining({ threshold: 0.85 }) })
     );
+  });
+});
+
+describe("popup custom muted keywords", () => {
+  const strings = () => t("en");
+  const chips = () => Array.from(document.querySelectorAll<HTMLElement>("#customTermChips .chip"));
+  const chipTexts = () => chips().map((chip) => chip.querySelector(".chip-text")?.textContent ?? "");
+  const count = () => text("customTermCount");
+  const status = () => text("status");
+  const input = () => document.getElementById("customTermInput") as HTMLInputElement;
+  const addButton = () => document.getElementById("customTermAdd") as HTMLButtonElement;
+  const savedTerms = () => (storedSettings as { customBlockedTerms?: string[] }).customBlockedTerms;
+
+  async function openInEnglish(): Promise<void> {
+    await loadPopupModule();
+    await switchLanguage("en");
+  }
+
+  async function addTerm(term: string): Promise<void> {
+    input().value = term;
+    addButton().click();
+    await settle();
+  }
+
+  it("adds a keyword, shows it as a chip, and persists it in chrome.storage.sync", async () => {
+    await openInEnglish();
+    expect(chipTexts()).toEqual([]);
+    expect(count()).toBe("0/" + MAX_CUSTOM_TERMS);
+    expect(text("customTermEmpty")).toBe(strings().customTermEmpty);
+
+    await addTerm("spoiler");
+
+    expect(chipTexts()).toEqual(["spoiler"]);
+    expect(count()).toBe("1/" + MAX_CUSTOM_TERMS);
+    expect((document.getElementById("customTermEmpty") as HTMLElement).hidden).toBe(true);
+    expect(savedTerms()).toEqual(["spoiler"]);
+    // The input is cleared so the next keyword can be typed straight away.
+    expect(input().value).toBe("");
+    expect(status()).toBe(strings().customTermAdded);
+  });
+
+  it("adds a keyword when Enter is pressed in the input", async () => {
+    await openInEnglish();
+    input().value = "spoiler";
+    input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await settle();
+    expect(chipTexts()).toEqual(["spoiler"]);
+    expect(savedTerms()).toEqual(["spoiler"]);
+  });
+
+  it("deduplicates on the normalized form and keeps the first spelling", async () => {
+    await openInEnglish();
+    for (const term of ["Spam", "spam", "SPAM"]) await addTerm(term);
+    for (const term of ["أحمد", "احمد"]) await addTerm(term);
+
+    expect(chipTexts()).toEqual(["Spam", "أحمد"]);
+    expect(savedTerms()).toEqual(["Spam", "أحمد"]);
+    expect(status()).toBe(strings().customTermDuplicate);
+  });
+
+  it("rejects an empty or single-character keyword without writing storage", async () => {
+    await openInEnglish();
+    const syncSet = (globalThis as unknown as {
+      chrome: { storage: { sync: { set: ReturnType<typeof vi.fn> } } };
+    }).chrome.storage.sync.set;
+    // Switching the interface language already wrote once; count only what the
+    // three rejected adds would add on top of that.
+    const writesBefore = syncSet.mock.calls.length;
+    for (const term of ["", "   ", "a"]) await addTerm(term);
+    expect(chipTexts()).toEqual([]);
+    expect(syncSet.mock.calls.length).toBe(writesBefore);
+    expect(status()).toBe(strings().customTermTooShort);
+  });
+
+  it("removes a keyword chip and updates storage", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, customBlockedTerms: ["spoiler", "clickbait"] };
+    await openInEnglish();
+    expect(chipTexts()).toEqual(["spoiler", "clickbait"]);
+
+    (chips()[0].querySelector(".chip-remove") as HTMLButtonElement).click();
+    await settle();
+
+    expect(chipTexts()).toEqual(["clickbait"]);
+    expect(count()).toBe("1/" + MAX_CUSTOM_TERMS);
+    expect(savedTerms()).toEqual(["clickbait"]);
+    expect(status()).toBe(strings().customTermRemoved);
+  });
+
+  it("loads stored keywords normalized: deduplicated, trimmed, short entries dropped", async () => {
+    storedSettings = {
+      ...DEFAULT_SETTINGS,
+      customBlockedTerms: ["  spoiler  ", "SPOILER", "a", "", "غبية", "غبيه"]
+    };
+    await openInEnglish();
+    expect(chipTexts()).toEqual(["spoiler", "غبية"]);
+    expect(count()).toBe("2/" + MAX_CUSTOM_TERMS);
+  });
+
+  it("ignores a corrupt stored value instead of crashing", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, customBlockedTerms: "spoiler" };
+    await openInEnglish();
+    expect(chipTexts()).toEqual([]);
+    expect(count()).toBe("0/" + MAX_CUSTOM_TERMS);
+  });
+
+  it("stops at fifty keywords and disables the controls", async () => {
+    storedSettings = {
+      ...DEFAULT_SETTINGS,
+      customBlockedTerms: Array.from({ length: MAX_CUSTOM_TERMS }, (_, index) => "keyword" + index)
+    };
+    await openInEnglish();
+    expect(chips()).toHaveLength(MAX_CUSTOM_TERMS);
+    expect(count()).toBe(MAX_CUSTOM_TERMS + "/" + MAX_CUSTOM_TERMS);
+    expect(input().disabled).toBe(true);
+    expect(addButton().disabled).toBe(true);
+    expect((document.getElementById("customTermEmpty") as HTMLElement).hidden).toBe(false);
+    expect(text("customTermEmpty")).toBe(strings().customTermLimit);
+
+    await addTerm("one-more");
+    expect(chips()).toHaveLength(MAX_CUSTOM_TERMS);
+  });
+
+  it("reports a rejected write and keeps the list unchanged", async () => {
+    await openInEnglish();
+    await addTerm("spoiler");
+    expect(chipTexts()).toEqual(["spoiler"]);
+
+    const syncSet = (globalThis as unknown as {
+      chrome: { storage: { sync: { set: ReturnType<typeof vi.fn> } } };
+    }).chrome.storage.sync.set;
+    syncSet.mockImplementationOnce(async () => {
+      throw new Error("sync unavailable");
+    });
+
+    await addTerm("clickbait");
+
+    expect(chipTexts()).toEqual(["spoiler"]);
+    expect(savedTerms()).toEqual(["spoiler"]);
+    expect(status()).toBe(strings().customTermSaveFailed);
+  });
+
+  it("keeps the keywords when the Save button writes the other settings", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, customBlockedTerms: ["spoiler"] };
+    await openInEnglish();
+    await addTerm("clickbait");
+
+    (document.getElementById("save") as HTMLButtonElement).click();
+    await settle();
+
+    const saved = storedSettings as { customBlockedTerms?: string[]; enabled?: boolean; language?: string };
+    expect(saved.customBlockedTerms).toEqual(["spoiler", "clickbait"]);
+    expect(saved.enabled).toBe(true);
+    expect(saved.language).toBe("en");
+    expect(status()).toBe(strings().statusSavedLocal);
+  });
+
+  it("does not overwrite settings the popup did not edit when a keyword is added", async () => {
+    storedSettings = {
+      ...DEFAULT_SETTINGS,
+      enabled: false,
+      threshold: 0.7,
+      enabledCategories: ["threats"],
+      language: "en"
+    };
+    await openInEnglish();
+    await addTerm("spoiler");
+
+    const saved = storedSettings as { enabled?: boolean; threshold?: number; enabledCategories?: string[] };
+    expect(saved.enabled).toBe(false);
+    expect(saved.threshold).toBe(0.7);
+    expect(saved.enabledCategories).toEqual(["threats"]);
+  });
+
+  it("labels the section and the chips in both languages, with RTL/LTR intact", async () => {
+    await loadPopupModule();
+    await switchLanguage("en");
+    expect(text("customTermsLegend")).toBe(t("en").customTermsLegend);
+    expect(input().placeholder).toBe(t("en").customTermPlaceholder);
+    expect(chips()).toEqual([]);
+
+    storedSettings = { ...DEFAULT_SETTINGS, language: "en", customBlockedTerms: ["كلمة"] };
+    await openInEnglish();
+    const chipLabel = chips()[0].querySelector(".chip-text") as HTMLElement;
+    expect(chipLabel.getAttribute("dir")).toBe("auto");
+    expect(chipLabel.textContent).toBe("كلمة");
+    expect((chips()[0].querySelector(".chip-remove") as HTMLElement).getAttribute("aria-label"))
+      .toBe(t("en").customTermRemove + ": كلمة");
+
+    await switchLanguage("ar");
+    expect(document.documentElement.dir).toBe("rtl");
+    expect(text("customTermsLegend")).toBe(t("ar").customTermsLegend);
+    expect((chips()[0].querySelector(".chip-remove") as HTMLElement).getAttribute("aria-label"))
+      .toBe(t("ar").customTermRemove + ": كلمة");
   });
 });
