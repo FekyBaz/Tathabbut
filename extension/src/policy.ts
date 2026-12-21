@@ -21,6 +21,14 @@ export interface Classification {
   provider: "local-heuristic";
   matches: RuleMatch[];
   /**
+   * Set by the content script when one of the user's own muted keywords
+   * (customBlockedTerms) appears in the text. It is not rule evidence and not
+   * abuse: it is the reader's instruction, so decidePolicy hides it regardless
+   * of category, threshold or the noise switch. The value is the term as the
+   * user wrote it, and it is never written to stored diagnostics.
+   */
+  customTerm?: string;
+  /**
    * Set by the content script for a comment that is only a long run of one
    * repeated token. Noise is hidden, but it is never abuse: it has its own
    * reason, its own counter and its own switch.
@@ -56,6 +64,13 @@ export interface UserSettings {
    */
   hideNoise?: boolean;
   /**
+   * The user's own muted keywords ("كلمات مخصصة للحجب"): words or phrases this
+   * reader asked to hide, on this device, stored in chrome.storage.sync with
+   * the rest of the settings. Normalized and matched by custom-terms.ts; the
+   * built-in rules, thresholds and lexicons are not affected.
+   */
+  customBlockedTerms?: string[];
+  /**
    * Second axis (vulgarity / mockery) review. When on, matching comments are
    * counted and surfaced in the popup but never hidden: hiding is opt-in and
    * not exposed by the popup.
@@ -71,8 +86,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   replaceWithAjr: false,
   ajrContributeViews: false,
   hideNoise: true,
-  axisEnabled: true
+  axisEnabled: true,
+  customBlockedTerms: []
 };
+
+// The rule identifier reported for a user-defined muted keyword. It is defined
+// here so custom-terms.ts, the policy decision and the diagnostics agree on one
+// string; it is never part of the generated Android rule port.
+export const CUSTOM_TERM_RULE_ID = "custom.term";
 
 // This preserves the legacy score/threshold API. Local constants are rule
 // routing values, not calibrated probabilities. Specificity controls whether
@@ -658,6 +679,14 @@ export function decidePolicy(result: Classification, settings: UserSettings): Po
     return { action: "ALLOW", reason: "non-local-classification", categories: [], ruleIds: [] };
   }
   if (!settings.enabled) return { action: "ALLOW", reason: "filter-disabled", categories: [], ruleIds: [] };
+  // The reader's own keyword outranks the rules: they asked for this word to be
+  // hidden, so it hides whether or not a category is enabled, whether the score
+  // clears the threshold, and whatever the noise switch says. It carries no
+  // category because it is not abuse evidence, and it is reversible like every
+  // other hide.
+  if (typeof result.customTerm === "string" && result.customTerm.length > 0) {
+    return { action: "HIDE", reason: "custom-term", categories: [], ruleIds: [CUSTOM_TERM_RULE_ID] };
+  }
   if (result.noise === true) {
     if (settings.hideNoise === false) {
       return { action: "ALLOW", reason: "noise-disabled", categories: [], ruleIds: [] };

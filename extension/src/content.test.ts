@@ -2881,3 +2881,181 @@ describe("narrowed SSR duplicate copy", () => {
     expect(byId("ssr-copy-area").hasAttribute("data-tathabbut-copy")).toBe(false);
   });
 });
+
+describe("custom muted keywords (local-only)", () => {
+  function withTerms(terms: string[], overrides: Partial<UserSettings> = {}): UserSettings {
+    return {
+      ...DEFAULT_SETTINGS,
+      enabledCategories: [...DEFAULT_SETTINGS.enabledCategories],
+      customBlockedTerms: terms,
+      ...overrides
+    };
+  }
+
+  function comment(id: string, body: string): string {
+    return '<div data-testid="comment" id="' + id + '"><span>' + body + "</span></div>";
+  }
+
+  it("hides a comment that contains a user keyword with the same presentation as a rule hide", async () => {
+    storedSettings = withTerms(["تذاكر"], { language: "en" });
+    document.body.innerHTML =
+      '<div id="feed">' +
+      '<div data-testid="comments" id="comments-container">' +
+      comment("keyword-hit", "عندي تذاكر زيادة للبيع") +
+      comment("keyword-clean", "الجو حلو النهاردة") +
+      "</div></div>";
+    await loadContentModule();
+    const hit = byId("keyword-hit");
+    const clean = byId("keyword-clean");
+
+    await vi.waitFor(() => expect(isHidden(hit)).toBe(true));
+    expect(isHidden(clean)).toBe(false);
+    // Identical to a rule hide: one reveal control, the same notice, and the
+    // local verdict control beside it.
+    expect(revealButtons(hit)).toBe(1);
+    expect(hit.querySelector(":scope > .tathabbut-notice")?.textContent)
+      .toContain("This content was hidden by Tathabbut");
+    expect(hit.querySelectorAll(":scope > .tathabbut-feedback")).toHaveLength(1);
+    expect(hit.querySelector(":scope > .tathabbut-notice-ajr")).toBeNull();
+    // A keyword is not abuse evidence, so it never enters the abuse counters.
+    const status = (localSets.at(-1) as { [STATUS_KEY]?: { lastReason?: string; hidden?: number } })[STATUS_KEY];
+    expect(status?.lastReason).toBe("custom-term");
+  });
+
+  it("matches the Arabic spelling variants and case-insensitivity a reader expects", async () => {
+    storedSettings = withTerms(["احمد", "SPOILER"], { language: "en" });
+    document.body.innerHTML =
+      '<div id="feed">' +
+      '<div data-testid="comments" id="comments-container">' +
+      comment("alef-hit", "الكلام ده عن أحمد") +
+      comment("case-hit", "there is a big spoiler inside") +
+      comment("variant-clean", "الكلام ده عن محمد") +
+      "</div></div>";
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("alef-hit"))).toBe(true));
+    await vi.waitFor(() => expect(isHidden(byId("case-hit"))).toBe(true));
+    expect(isHidden(byId("variant-clean"))).toBe(false);
+  });
+
+  it("never matches inside an unrelated longer word", async () => {
+    storedSettings = withTerms(["cat"], { language: "en" });
+    document.body.innerHTML =
+      '<div id="feed">' +
+      '<div data-testid="comments" id="comments-container">' +
+      comment("longer-word", "we concatenate the files before the build") +
+      comment("real-word", "my cat sleeps all day") +
+      "</div></div>";
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("real-word"))).toBe(true));
+    expect(isHidden(byId("longer-word"))).toBe(false);
+  });
+
+  it("restores the item on reveal and hides it again from the re-hide control", async () => {
+    storedSettings = withTerms(["spoiler"], { language: "en" });
+    document.body.innerHTML =
+      '<div id="feed"><div data-testid="comments" id="comments-container">' +
+      comment("keyword-reveal", "big spoiler inside") +
+      "</div></div>";
+    await loadContentModule();
+    const item = byId("keyword-reveal");
+    await vi.waitFor(() => expect(isHidden(item)).toBe(true));
+
+    (item.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(isHidden(item)).toBe(false);
+    const rehide = item.nextElementSibling as HTMLButtonElement;
+    expect(rehide.classList.contains("tathabbut-rehide")).toBe(true);
+
+    rehide.click();
+    await vi.waitFor(() => expect(isHidden(item)).toBe(true));
+    expect(revealButtons(item)).toBe(1);
+  });
+
+  it("uses the Ajr replacement card when the reader enabled it", async () => {
+    storedSettings = withTerms(["spoiler"], { language: "en", replaceWithAjr: true });
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="keyword-ajr">big spoiler inside</div></div>';
+    await loadContentModuleWithAjrCache([
+      { id: "22222222-2222-4222-8222-222222222222", text: "سبحان الله وبحمده", url: "https://ajr-layanqate3.vercel.app/x" }
+    ]);
+    const post = byId("keyword-ajr");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    const notice = post.querySelector(":scope > .tathabbut-notice-ajr");
+    expect(notice).not.toBeNull();
+    expect(notice?.textContent).toContain("سبحان الله وبحمده");
+    expect(notice?.querySelector(".tathabbut-ajr-source")).not.toBeNull();
+  });
+
+  it("respects the master switch, suppression contexts and an empty keyword list", async () => {
+    // Filtering off: the keyword must not hide anything.
+    storedSettings = withTerms(["spoiler"], { language: "en", enabled: false });
+    document.body.innerHTML =
+      '<div id="feed"><div data-testid="comments" id="comments-container">' +
+      comment("disabled-hit", "big spoiler inside") +
+      "</div></div>";
+    await loadContentModule();
+    await settle();
+    expect(isHidden(byId("disabled-hit"))).toBe(false);
+    disposeActiveContent();
+
+    // A suppressed region is never a candidate, so a keyword inside it does not
+    // create a new discovery path: the aria-hidden copy stays untouched.
+    storedSettings = withTerms(["spoiler"], { language: "en" });
+    document.body.innerHTML =
+      '<div id="feed">' +
+      '<p id="hidden-context" aria-hidden="true">big spoiler inside</p>' +
+      comment("plain-clean", "I love sunny days and long walks.") +
+      "</div>";
+    await loadContentModule();
+    await settle();
+    expect(isHidden(byId("hidden-context"))).toBe(false);
+    expect(isHidden(byId("plain-clean"))).toBe(false);
+    disposeActiveContent();
+
+    // No keywords: the same text stays visible.
+    storedSettings = withTerms([]);
+    document.body.innerHTML =
+      '<div id="feed"><div data-testid="comments" id="comments-container">' +
+      comment("no-keyword", "big spoiler inside") +
+      "</div></div>";
+    await loadContentModule();
+    await settle();
+    expect(isHidden(byId("no-keyword"))).toBe(false);
+  });
+
+  it("re-evaluates visible items when the keyword list changes", async () => {
+    storedSettings = withTerms([], { language: "en" });
+    document.body.innerHTML =
+      '<div id="feed"><div data-testid="comments" id="comments-container">' +
+      comment("keyword-later", "big spoiler inside") +
+      "</div></div>";
+    await loadContentModule();
+    const item = byId("keyword-later");
+    await settle();
+    expect(isHidden(item)).toBe(false);
+
+    storedSettings = withTerms(["spoiler"], { language: "en" });
+    fireStorageChange();
+    await vi.waitFor(() => expect(isHidden(item)).toBe(true));
+
+    // Removing the keyword again restores the same item.
+    storedSettings = withTerms([], { language: "en" });
+    fireStorageChange();
+    await vi.waitFor(() => expect(isHidden(item)).toBe(false));
+  });
+
+  it("keeps a keyword hide working alongside a built-in rule hide in one feed", async () => {
+    storedSettings = withTerms(["spoiler"], { language: "en" });
+    document.body.innerHTML =
+      '<div id="feed"><div data-testid="comments" id="comments-container">' +
+      comment("rule-and-keyword", "You are an idiot, big spoiler inside") +
+      comment("keyword-only", "only a spoiler here") +
+      "</div></div>";
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("rule-and-keyword"))).toBe(true));
+    await vi.waitFor(() => expect(isHidden(byId("keyword-only"))).toBe(true));
+    // The abuse hide keeps its category; the keyword-only hide reports its own
+    // reason. Both stay reversible.
+    expect(revealButtons(byId("rule-and-keyword"))).toBe(1);
+    expect(revealButtons(byId("keyword-only"))).toBe(1);
+  });
+});
