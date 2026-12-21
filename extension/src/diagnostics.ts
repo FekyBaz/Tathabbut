@@ -36,6 +36,7 @@ import type { Language } from "./i18n";
 
 const REASON_TEXT_EN: Record<string, string> = {
   noise: "The whole comment was a long repeated token, so it was hidden as noise.",
+  "custom-term": "One of your own muted keywords matched, so the item was hidden.",
   "rule-match": "A rule matched and the item was hidden.",
   "no-rule-match": "No rule matched the text.",
   "below-threshold": "A rule matched, but its score is under the threshold.",
@@ -51,6 +52,7 @@ const REASON_TEXT_EN: Record<string, string> = {
 };
 
 const REASON_TEXT_AR: Record<string, string> = {
+  "custom-term": "طابقت إحدى كلماتك المخصصة للحجب، فأُخفي العنصر.",
   "rule-match": "طابقت قاعدة وأُخفي العنصر.",
   "no-rule-match": "لا قاعدة طابقت النص.",
   "below-threshold": "طابقت قاعدة لكن درجتها تحت العتبة.",

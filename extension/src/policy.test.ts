@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, DEFAULT_SETTINGS, RULE_IDS, classifyLocally, decidePolicy, normalizeForRules, patternCount, shouldHide, type Category, type Classification } from "./policy";
+import { CATEGORIES, CUSTOM_TERM_RULE_ID, DEFAULT_SETTINGS, RULE_IDS, classifyLocally, decidePolicy, normalizeForRules, patternCount, shouldHide, type Category, type Classification } from "./policy";
 
 function localScore(category: Category, score: number): Classification {
   return {
@@ -1317,5 +1317,65 @@ describe("field session 2: the eight reported comments", () => {
     expect(hides("عباسيه عباسيه")).toBe(false);
     expect(hides("العباسيه تتصل")).toBe(false);
     expect(hides("يا خورم")).toBe(false);
+  });
+});
+
+describe("custom muted keywords in the policy decision", () => {
+  const enabled = () => ({
+    ...DEFAULT_SETTINGS,
+    enabledCategories: [...DEFAULT_SETTINGS.enabledCategories],
+    customBlockedTerms: [...(DEFAULT_SETTINGS.customBlockedTerms ?? [])]
+  });
+
+  function keyword(term: string): Classification {
+    return { labels: [], provider: "local-heuristic", matches: [], customTerm: term };
+  }
+
+  it("hides a keyword match under its own reason, with no category", () => {
+    const decision = decidePolicy(keyword("spam"), enabled());
+    expect(decision.action).toBe("HIDE");
+    expect(decision.reason).toBe("custom-term");
+    // A keyword is not abuse evidence, so it must not be counted as one.
+    expect(decision.categories).toEqual([]);
+    expect(decision.ruleIds).toEqual([CUSTOM_TERM_RULE_ID]);
+    expect(shouldHide(keyword("spam"), enabled())).toBe(true);
+  });
+
+  it("outranks categories, the threshold and the noise switch", () => {
+    const strict = { ...enabled(), enabledCategories: [] as Category[], threshold: 0.99, hideNoise: false };
+    expect(decidePolicy(keyword("spam"), strict).action).toBe("HIDE");
+    const noisy = { ...strict, hideNoise: true };
+    expect(decidePolicy({ ...keyword("spam"), noise: true }, noisy).reason).toBe("custom-term");
+  });
+
+  it("still obeys the master switch", () => {
+    expect(decidePolicy(keyword("spam"), { ...enabled(), enabled: false }))
+      .toEqual({ action: "ALLOW", reason: "filter-disabled", categories: [], ruleIds: [] });
+  });
+
+  it("ignores a keyword attached to a non-local classification", () => {
+    const foreign = {
+      labels: [], matches: [], customTerm: "spam",
+      provider: "remote" as unknown as "local-heuristic"
+    };
+    expect(decidePolicy(foreign, enabled()).action).toBe("ALLOW");
+  });
+
+  it("ignores an empty keyword string", () => {
+    expect(decidePolicy(keyword(""), enabled()).reason).toBe("no-rule-match");
+  });
+
+  it("leaves built-in rule decisions byte-for-byte unchanged", () => {
+    for (const text of ["You are an idiot", "I respectfully disagree with your opinion.", "سوف اقتلك", "احا"]) {
+      const result = classifyLocally(text);
+      // classifyLocally never sets customTerm: the content script attaches it.
+      expect(result.customTerm).toBeUndefined();
+      expect(decidePolicy(result, { ...enabled(), customBlockedTerms: ["idiot", "احا"] }))
+        .toEqual(decidePolicy(result, enabled()));
+    }
+  });
+
+  it("defaults to no keywords at all", () => {
+    expect(DEFAULT_SETTINGS.customBlockedTerms).toEqual([]);
   });
 });

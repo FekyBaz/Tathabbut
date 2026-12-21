@@ -1,4 +1,5 @@
 import { CATEGORIES, DEFAULT_SETTINGS, classifyLocally, decidePolicy, normalizeForRules, shouldHide, type Category, type Classification, type UserSettings } from "./policy";
+import { matchCustomBlockedTerm, normalizeCustomBlockedTerms } from "./custom-terms";
 import { DEBUG_FLAG_KEY, STATUS_KEY, type ContentStatus } from "./diagnostics";
 import { pickLanguage, t } from "./i18n";
 import { BoundedTaskQueue, fingerprintText, normalizeText } from "./text-engine";
@@ -779,8 +780,20 @@ function normalizationFlags(text: string): Record<string, boolean> {
   };
 }
 
+// The rules and the reader's own muted keywords run over the same extracted
+// text, and the keyword is attached to the local classification so every
+// existing path - decidePolicy, shouldHide, narrowTarget, the hide notice, the
+// Ajr card, manual reveal and re-hide - treats it exactly like a rule match.
+// No built-in rule, threshold or lexicon changes: this only records that a word
+// the user typed appears in the text.
+function locallyWithCustomTerms(text: string): Classification {
+  const result = classifyLocally(text);
+  const term = matchCustomBlockedTerm(text, settings.customBlockedTerms ?? []);
+  return term === null ? result : { ...result, customTerm: term };
+}
+
 async function classify(text: string, candidateId: string | undefined): Promise<Classification> {
-  const localResult = classifyLocally(text);
+  const localResult = locallyWithCustomTerms(text);
   if (debugEnabled) {
     const normalized = normalizeForRules(text);
     debugLog("normalization", {
@@ -984,7 +997,7 @@ function categoryDecisionSummary(result: Classification): Array<Record<string, u
 // in this one function rather than a rewrite. Today the maintainer's verdict is
 // the whole comment: an insult, a bad word or a mockery run hides all of it.
 function narrowTarget(element: Element): Element {
-  if (!shouldHide(classifyLocally(textForUnit(element)), settings)) return element;
+  if (!shouldHide(locallyWithCustomTerms(textForUnit(element)), settings)) return element;
   const kids = Array.from(element.children).filter(
     (child): child is HTMLElement =>
       child instanceof HTMLElement &&
@@ -995,7 +1008,7 @@ function narrowTarget(element: Element): Element {
   if (kids.length < 2) return element;
   const matching = kids.filter((child) => {
     const text = textForUnit(child);
-    return text !== "" && shouldHide(classifyLocally(text), settings);
+    return text !== "" && shouldHide(locallyWithCustomTerms(text), settings);
   });
   return matching.length === 1 ? matching[0] : element;
 }
@@ -1545,13 +1558,14 @@ async function loadSettings(): Promise<void> {
         replaceWithAjr: typeof candidate.replaceWithAjr === "boolean" ? candidate.replaceWithAjr : DEFAULT_SETTINGS.replaceWithAjr,
         ajrContributeViews: typeof candidate.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews,
         axisEnabled: typeof candidate.axisEnabled === "boolean" ? candidate.axisEnabled : DEFAULT_SETTINGS.axisEnabled,
-        hideNoise: typeof candidate.hideNoise === "boolean" ? candidate.hideNoise : DEFAULT_SETTINGS.hideNoise
+        hideNoise: typeof candidate.hideNoise === "boolean" ? candidate.hideNoise : DEFAULT_SETTINGS.hideNoise,
+        customBlockedTerms: normalizeCustomBlockedTerms(candidate.customBlockedTerms)
       };
       if (settings.replaceWithAjr) {
         void prefetchAjrPool();
       }
     } else {
-      settings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories] };
+      settings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories], customBlockedTerms: [] };
     }
   } catch {
     if (disposed) {
