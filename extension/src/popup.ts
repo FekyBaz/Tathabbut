@@ -2,6 +2,12 @@ import { CATEGORIES, DEFAULT_SETTINGS, type Category, type UserSettings } from "
 import { DEBUG_FLAG_KEY, STATUS_KEY, statusViewModel, type ContentStatus } from "./diagnostics";
 import { pickLanguage, t, type Language, type LocaleStrings } from "./i18n";
 import { clearFeedback, downloadFeedback, readFeedback } from "./feedback";
+import {
+  MAX_CUSTOM_TERMS,
+  foldForCustomTerms,
+  normalizeCustomBlockedTerms,
+  normalizeCustomTerm
+} from "./custom-terms";
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);
@@ -25,6 +31,11 @@ const axisEnabled = byId<HTMLInputElement>("axisEnabled");
 const hideNoise = byId<HTMLInputElement>("hideNoise");
 const threshold = byId<HTMLInputElement>("threshold");
 const thresholdValue = byId<HTMLElement>("thresholdValue");
+const customTermInput = byId<HTMLInputElement>("customTermInput");
+const customTermAdd = byId<HTMLButtonElement>("customTermAdd");
+const customTermChips = byId<HTMLElement>("customTermChips");
+const customTermCount = byId<HTMLElement>("customTermCount");
+const customTermEmpty = byId<HTMLElement>("customTermEmpty");
 const status = byId<HTMLElement>("status");
 const debugToggle = byId<HTMLInputElement>("debug");
 const languageSelect = byId<HTMLSelectElement>("language");
@@ -64,6 +75,9 @@ function settingsFromStored(value: unknown): UserSettings {
     ajrContributeViews: typeof candidate?.ajrContributeViews === "boolean" ? candidate.ajrContributeViews : DEFAULT_SETTINGS.ajrContributeViews,
     axisEnabled: typeof candidate?.axisEnabled === "boolean" ? candidate.axisEnabled : DEFAULT_SETTINGS.axisEnabled,
     hideNoise: typeof candidate?.hideNoise === "boolean" ? candidate.hideNoise : DEFAULT_SETTINGS.hideNoise,
+   // Trimmed, de-duplicated on the folded form, short and empty entries dropped,
+   // capped at 50: whatever is in storage, the popup edits a clean list.
+    customBlockedTerms: normalizeCustomBlockedTerms(candidate?.customBlockedTerms),
     enabledCategories: Array.isArray(candidate?.enabledCategories)
       ? candidate.enabledCategories.filter((item): item is Category =>
           DEFAULT_SETTINGS.enabledCategories.includes(item as Category))
@@ -100,6 +114,13 @@ function renderTexts(): void {
   byId("ajrContributeViewsLabel").textContent = strings.ajrContributeViewsLabel;
   byId("axisEnabledLabel").textContent = strings.axisEnabledLabel;
   byId("hideNoiseLabel").textContent = strings.hideNoiseLabel;
+  byId("customTermsLegend").textContent = strings.customTermsLegend;
+  byId("customTermsHint").textContent = strings.customTermsHint;
+  byId("customTermAdd").textContent = strings.customTermAdd;
+  byId("customTermEmpty").textContent = strings.customTermEmpty;
+  customTermInput.placeholder = strings.customTermPlaceholder;
+  customTermInput.setAttribute("aria-label", strings.customTermPlaceholder);
+  renderCustomTerms();
   byId("categoriesLegend").textContent = strings.categoriesLegend;
   byId("cat-harassment").textContent = strings.categoryHarassment;
   const catHate = document.getElementById("cat-hate");
@@ -151,6 +172,121 @@ async function loadFeedbackCount(): Promise<void> {
     byId("feedbackCount").textContent = strings.feedbackStorageFailed;
   }
 }
+
+// The reader's own muted keywords, kept in the same synced settings object as
+// every other preference. Adding or removing a keyword writes immediately so a
+// half-finished form cannot lose it, and the Save button writes the same list
+// back, so the two paths cannot disagree about what is stored.
+let customTerms: string[] = [];
+
+function reflectCustomTermCount(): void {
+  const atLimit = customTerms.length >= MAX_CUSTOM_TERMS;
+  customTermCount.textContent = customTerms.length + "/" + MAX_CUSTOM_TERMS;
+  customTermCount.setAttribute(
+    "aria-label",
+    customTerms.length + "/" + MAX_CUSTOM_TERMS + " " + strings.customTermCounterAria
+  );
+  // The same muted line explains an empty list and a full one, so a disabled
+  // input is never unexplained.
+  customTermEmpty.textContent = customTerms.length === 0
+    ? strings.customTermEmpty
+    : (atLimit ? strings.customTermLimit : "");
+  customTermEmpty.hidden = customTermEmpty.textContent === "";
+  customTermAdd.disabled = atLimit;
+  customTermInput.disabled = atLimit;
+}
+
+function renderCustomTerms(): void {
+  customTermChips.replaceChildren();
+  for (const term of customTerms) {
+    const chip = document.createElement("li");
+    chip.className = "chip";
+    const label = document.createElement("span");
+    label.className = "chip-text";
+    // dir="auto" keeps an Arabic keyword right-to-left and an English one
+    // left-to-right, whichever interface language is active.
+    label.setAttribute("dir", "auto");
+    label.textContent = term;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "chip-remove";
+    remove.dataset.term = term;
+    remove.textContent = "\u00d7";
+    remove.setAttribute("aria-label", strings.customTermRemove + ": " + term);
+    remove.addEventListener("click", () => {
+      void removeCustomTerm(term);
+    });
+    chip.append(label, remove);
+    customTermChips.appendChild(chip);
+  }
+  reflectCustomTermCount();
+}
+
+// Persist the list by merging it into the stored settings. Reading storage
+// first matters: the popup must not overwrite preferences it did not edit.
+async function storeCustomTerms(next: readonly string[]): Promise<boolean> {
+  try {
+    const stored = await chrome.storage.sync.get("tathabbutSettings");
+    const saved = settingsFromStored(stored.tathabbutSettings);
+    const normalized = normalizeCustomBlockedTerms(next);
+    await chrome.storage.sync.set({
+      tathabbutSettings: {
+        ...saved,
+        enabledCategories: [...saved.enabledCategories],
+        customBlockedTerms: normalized
+      }
+    });
+    customTerms = normalized;
+    renderCustomTerms();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function addCustomTerm(): Promise<void> {
+  const term = normalizeCustomTerm(customTermInput.value);
+  if (term === null) {
+    status.textContent = strings.customTermTooShort;
+    return;
+  }
+  if (customTerms.length >= MAX_CUSTOM_TERMS) {
+    status.textContent = strings.customTermLimit;
+    return;
+  }
+  const key = foldForCustomTerms(term);
+  if (customTerms.some((existing) => foldForCustomTerms(existing) === key)) {
+    status.textContent = strings.customTermDuplicate;
+    return;
+  }
+  if (!await storeCustomTerms([...customTerms, term])) {
+    status.textContent = strings.customTermSaveFailed;
+    return;
+  }
+  customTermInput.value = "";
+  status.textContent = strings.customTermAdded;
+}
+
+async function removeCustomTerm(term: string): Promise<void> {
+  const key = foldForCustomTerms(term);
+  const next = customTerms.filter((existing) => foldForCustomTerms(existing) !== key);
+  if (!await storeCustomTerms(next)) {
+    status.textContent = strings.customTermSaveFailed;
+    return;
+  }
+  status.textContent = strings.customTermRemoved;
+}
+
+customTermAdd.addEventListener("click", () => {
+  void addCustomTerm();
+});
+
+// Enter is how a keyword input is expected to submit; keep the popup open.
+customTermInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  void addCustomTerm();
+});
 
 function sensitivityToThreshold(sensitivityPercent: number): number {
   const clamped = Math.min(100, Math.max(50, Math.round(sensitivityPercent)));
@@ -253,6 +389,8 @@ async function load(): Promise<void> {
     axisEnabled.checked = value.axisEnabled !== false;
     hideNoise.checked = value.hideNoise !== false;
     threshold.value = String(thresholdToSensitivity(value.threshold));
+    customTerms = [...normalizeCustomBlockedTerms(value.customBlockedTerms)];
+    renderCustomTerms();
     languageSelect.value = lang;
     document.querySelectorAll<HTMLInputElement>('input[name="category"]').forEach((input) => {
       input.checked = value.enabledCategories.includes(input.value as Category);
@@ -282,7 +420,8 @@ byId<HTMLButtonElement>("save").addEventListener("click", async () => {
       hideNoise: hideNoise.checked,
       enabledCategories: selectedCategories(stored),
       threshold: sensitivityToThreshold(Number(threshold.value)),
-      language: pickLanguage(languageSelect.value)
+      language: pickLanguage(languageSelect.value),
+      customBlockedTerms: [...customTerms]
     };
     await chrome.storage.sync.set({ tathabbutSettings: value });
     status.textContent = strings.statusSavedLocal;

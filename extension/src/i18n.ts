@@ -19,6 +19,19 @@ export interface LocaleStrings {
   ajrContributeViewsLabel: string;
   axisEnabledLabel: string;
   hideNoiseLabel: string;
+  customTermsLegend: string;
+  customTermsHint: string;
+  customTermPlaceholder: string;
+  customTermAdd: string;
+  customTermRemove: string;
+  customTermEmpty: string;
+  customTermCounterAria: string;
+  customTermAdded: string;
+  customTermRemoved: string;
+  customTermDuplicate: string;
+  customTermTooShort: string;
+  customTermLimit: string;
+  customTermSaveFailed: string;
   categoriesLegend: string;
   categoryHarassment: string;
   categoryHate: string;
@@ -84,6 +97,19 @@ const en: LocaleStrings = {
   ajrContributeViewsLabel: "Contribute to Ajr Layanqate3 view counter (sends anonymous aggregate counts every 30 minutes only, with no text, links, or personal IDs)",
   axisEnabledLabel: "Count vulgar and mocking comments (review only — nothing is hidden by this)",
   hideNoiseLabel: "Hide comments that are only a long repeated token (هههه، 😂😂، !!!) — noise, not abuse",
+  customTermsLegend: "Custom muted keywords",
+  customTermsHint: "Hide posts and comments that contain any of these words or phrases. Matching is local, case-insensitive, and ignores Arabic spelling variants (أ/ا, ة/ه). Nothing is sent anywhere.",
+  customTermPlaceholder: "Word or phrase",
+  customTermAdd: "Add",
+  customTermRemove: "Remove",
+  customTermEmpty: "No custom keywords yet.",
+  customTermCounterAria: "custom keywords saved",
+  customTermAdded: "Keyword added.",
+  customTermRemoved: "Keyword removed.",
+  customTermDuplicate: "That keyword is already in the list.",
+  customTermTooShort: "A keyword needs at least 2 characters.",
+  customTermLimit: "The limit is 50 keywords.",
+  customTermSaveFailed: "Could not save the keyword. The list was not changed.",
   categoriesLegend: "Filter categories",
   categoryHarassment: "Personal insults / harassment",
   categoryHate: "Hateful or dehumanizing attacks",
@@ -149,6 +175,19 @@ const ar: LocaleStrings = {
   ajrContributeViewsLabel: "المساهمة في عدّاد ظهورات أجر لا ينقطع (يرسل أرقاماً مجمّعة مجهولة كل 30 دقيقة فقط، دون أي نصوص أو روابط أو معرّفات شخصية)",
   axisEnabledLabel: "عدّ التعليقات السوقية والمستفزّة (مراجعة فقط — لا يُخفى بها شيء)",
   hideNoiseLabel: "إخفاء التعليقات التي ليست إلا تكراراً طويلاً لحرف أو رمز (هههه، 😂😂، !!!) — ضوضاء وليست إساءة",
+  customTermsLegend: "كلمات مخصصة للحجب",
+  customTermsHint: "إخفاء المنشورات والتعليقات التي تحتوي على أي من هذه الكلمات أو العبارات. المطابقة محلية، ولا تفرّق بين الحروف الكبيرة والصغيرة، وتتجاوز اختلافات الكتابة العربية (أ/ا، ة/ه). لا يُرسل أي شيء إلى أي مكان.",
+  customTermPlaceholder: "كلمة أو عبارة",
+  customTermAdd: "إضافة",
+  customTermRemove: "إزالة",
+  customTermEmpty: "لا كلمات مخصصة بعد.",
+  customTermCounterAria: "كلمة مخصصة محفوظة",
+  customTermAdded: "أُضيفت الكلمة.",
+  customTermRemoved: "أُزيلت الكلمة.",
+  customTermDuplicate: "هذه الكلمة مضافة بالفعل.",
+  customTermTooShort: "أقصر كلمة مقبولة حرفان.",
+  customTermLimit: "الحد الأقصى 50 كلمة.",
+  customTermSaveFailed: "تعذر حفظ الكلمة. لم تتغير القائمة.",
   categoriesLegend: "أنواع المحتوى المحجوب",
   categoryHarassment: "الشتائم والإهانات الشخصية",
   categoryHate: "خطاب الكراهية والعنصرية",
