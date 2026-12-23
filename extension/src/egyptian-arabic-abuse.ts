@@ -307,11 +307,23 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // 9. Second-person lack-of-understanding attack & vocative "يا عديم الفهم..."
   new RegExp(`${WORD_START}(?:و)?(?:انت|انتي|انتم|انتوا)\\s+(?:اصلا\\s+)?(?:\\S+\\s+)?(?:مبتفهمش|مابتفهمش|مش\\s+بتفهم|ما\\s+بتفهمش|متفهمش|مش\\s+فاهم\\s+حاج[هة]?)${WORD_END}`, "u"),
   new RegExp(`${WORD_START}يا\\s+ع(?:ا)?ديم\\s+(?:الفهم|التربي[هة]|الادب|الكرام[هة]|الدم)${WORD_END}`, "u"),
-  // 10. Insult + vocative name (غبي ياحسن، خرونج ياحسام)
-  // Insult + vocative name («غبي يا حسن»). «يا جماعة / يا شباب / يا رجالة / يا جدعان /
-  // يا ناس» is group address, not a named target: «هو انا عبيط يا جماعه ولا اهبل»
-  // is self-directed and was hidden by this rule reading the crowd word as a name.
-  new RegExp(`${WORD_START}(?:غبي|اهبل|فاشل|حمار|عبيط|تيس|خروف|خرونج|ندل|حقير|وسخ|موكوس)\\s+يا\\s*(?!جماع|شباب|رجال|جدعان|ناس|ولاد|عيال|اصحاب|خوان|اهل)\\p{Script=Arabic}+${WORD_END}`, "u"),
+  // 10. Insult + vocative, only when the sentence marks who it is talking to.
+  //
+  // This slot used to read the word after «يا» as the person being insulted, so
+  // «هو انا عبيط يا جماعه ولا اهبل» was hidden as harassment. PR 37 answered that
+  // with a list of nine group words and lost to the tenth («يا عالم», «يا جمهور»,
+  // «يا فريق», «يا حبايب»). A regex cannot tell a name from a common noun, so the
+  // target now has to be marked by the sentence itself: a second-person pronoun
+  // within the next two words («غبي يا حسن انت بتعمل ايه», «عبيط يا حسن، انت مين»).
+  // Without that marker the shape is allowed, including «غبي يا حسن» on its own,
+  // which is a known and tested false negative (see vocative-group-address.test.ts).
+  // The marker is the pronoun and not the ـك suffix because a noun's possessive
+  // takes the same suffix and is everywhere: «بيتك», «شغلك», «حبيبك».
+  new RegExp(
+    `${WORD_START}(?:غبي|اهبل|فاشل|حمار|عبيط|تيس|خروف|خرونج|ندل|حقير|وسخ|موكوس)\\s+يا\\s*\\p{Script=Arabic}+` +
+      `(?=(?:\\P{L}*\\s+\\S+){0,2}\\P{L}*\\s+(?:انت|انتي|انتم|انتوا|انتو)(?!\\p{L}))`,
+    "u"
+  ),
   // 11. Oath / copula + insult (والله غبي، كان غبي جدا)
   new RegExp(`${WORD_START}(?:والله|فعلا|بجد|كان|طلع|بقي)\\s+(?:انك\\s+|انه\\s+)?${AR_NEGATION}(?:غبي|اهبل|فاشل|حمار|عبيط|متخلف|حقير|ندل|موكوس|تيس)${WORD_END}`, "u"),
   // 12. Human-targeted بهايم (keeps livestock/market contexts safe)
@@ -363,7 +375,7 @@ export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
   "harassment.ar-eg-demonstrative-insult",
   "harassment.ar-eg-second-person-no-understanding",
   "harassment.ar-eg-vocative-adeem",
-  "harassment.ar-eg-insult-ya-name",
+  "harassment.ar-eg-insult-ya-addressed",
   "harassment.ar-eg-oath-copula-insult",
   "harassment.ar-eg-human-bahayem",
   "harassment.ar-eg-direct-putdown-phrase",
