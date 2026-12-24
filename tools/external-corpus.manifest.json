@@ -1,0 +1,26 @@
+{
+  "purpose": "Text the rule engine did not write, so false positives get found before a user reports them.",
+  "why": "Every defect in arabic-text-defects entries 20, 23, 25, 26 and 27 was found by a field sample or by hand. This canary runs the engine over ordinary Egyptian and Modern Standard Arabic sentences that are nobody's test fixture, and fails when a sentence that used to pass starts being hidden.",
+  "sources": [
+    {
+      "lang": "arz",
+      "name": "Tatoeba Egyptian Arabic sentences",
+      "url": "https://downloads.tatoeba.org/exports/per_language/arz/arz_sentences.tsv.bz2",
+      "licence": "CC-BY 2.0 FR (Tatoeba sentence contributors)",
+      "downloaded_at": "2026-12-23",
+      "sha256": "aeb5a90de97e9437d3e44f88f671853412af4fd30775f75bc62cd1294f141325",
+      "sentences": 1613,
+      "selection": "every line of the dump, text column (3rd), unmodified"
+    },
+    {
+      "lang": "ara",
+      "name": "Tatoeba Arabic sentences",
+      "url": "https://downloads.tatoeba.org/exports/per_language/ara/ara_sentences.tsv.bz2",
+      "licence": "CC-BY 2.0 FR (Tatoeba sentence contributors)",
+      "downloaded_at": "2026-12-23",
+      "sha256": "875c7a343c771c402f8fec3998483523299cf00bcb1ad66392992c5a2e4055d9",
+      "sentences": 69020,
+      "selection": "every line of the dump, text column (3rd), unmodified"
+    }
+  ]
+}

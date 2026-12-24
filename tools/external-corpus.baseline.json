@@ -1,0 +1,744 @@
+{
+  "note": "Recorded by tools/external-corpus-canary.mjs. Re-record only together with the manifest hash, in one commit.",
+  "recorded_at": "2026-12-24",
+  "counts": {
+    "arz": {
+      "sentences": 1613,
+      "hidden": 7
+    },
+    "ara": {
+      "sentences": 69020,
+      "hidden": 95
+    }
+  },
+  "closed": [
+    {
+      "lang": "arz",
+      "text": "ده غبي لدرجة انه مش هيخاف من حاجة خطر.",
+      "ruleIds": [
+        "harassment.ar-eg-nominal-putdown"
+      ]
+    },
+    {
+      "lang": "arz",
+      "text": "الكلب ده كبير.",
+      "ruleIds": [
+        "harassment.ar-eg-demonstrative-insult"
+      ]
+    },
+    {
+      "lang": "arz",
+      "text": "توم مترباش في بوسطن.",
+      "ruleIds": [
+        "harassment.ar-eg-standalone-putdown"
+      ]
+    },
+    {
+      "lang": "arz",
+      "text": "اخرس يا فاشي.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "arz",
+      "text": "اسكت يا فاشي.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "arz",
+      "text": "إنت حرامي يا توم.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "arz",
+      "text": "توم خول.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "إنه مجنون.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنت أحمق.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "إنه مجنون بحبك.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "إخرس و اسمع ما أقوله يا ولد.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اسكت و اسمعني.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "يا أحمق!",
+      "ruleIds": [
+        "harassment.ar-eg-vocative-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "يا غبي!",
+      "ruleIds": [
+        "harassment.ar-vocative-basic-insult",
+        "harassment.ar-eg-vocative-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "إنها باردة كالثلج.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "إنه جبان كالأرنب.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اخرس!",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اسكت!",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "سوف أقتلك.",
+      "ruleIds": [
+        "threats.ar-future-harm-second"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اسكت يا غبي!",
+      "ruleIds": [
+        "harassment.ar-vocative-basic-insult",
+        "harassment.ar-shut-up",
+        "harassment.ar-eg-vocative-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أمرني أبي أن أسكت.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "لقد كان غبي بما يكفي لتصديق ما قالته.",
+      "ruleIds": [
+        "harassment.ar-eg-oath-copula-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "لقد كان غبي بما فيه الكفايه ليصدقها.",
+      "ruleIds": [
+        "harassment.ar-eg-oath-copula-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هي غبية, ولكن صادقة.",
+      "ruleIds": [
+        "harassment.ar-third-person-insult",
+        "harassment.ar-eg-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هو غبي وغير صادق.",
+      "ruleIds": [
+        "harassment.ar-third-person-insult",
+        "harassment.ar-eg-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هي غبية, ولكن أمينة.",
+      "ruleIds": [
+        "harassment.ar-third-person-insult",
+        "harassment.ar-eg-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هو غبي وغير أمين.",
+      "ruleIds": [
+        "harassment.ar-third-person-insult",
+        "harassment.ar-eg-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنتَ جبان!",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "إنهُ غبي, ولكن ظريف.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هو غبي لمقابلتها مرة اخرى.",
+      "ruleIds": [
+        "harassment.ar-third-person-insult",
+        "harassment.ar-eg-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "كان غبي كفايه لرؤيتها مرة اخرى.",
+      "ruleIds": [
+        "harassment.ar-eg-oath-copula-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هل أنت مجنون؟",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "دائما ما يسأل أسئلة ساذجة",
+      "ruleIds": [
+        "harassment.ar-eg-standalone-putdown"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هو يكون ولد فاشل",
+      "ruleIds": [
+        "harassment.ar-eg-nominal-putdown"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "إنك مجنون.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "توم ابن حرام محظوظ",
+      "ruleIds": [
+        "harassment.ar-eg-familial-slur"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "لا بد أنه غبي ليقوم بشيء كهذا.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنت لوطي.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "بعبارة أخرى أنت أحمق.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "ضع بطانية على الطفل أنه بارد.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "تبّا لك.",
+      "ruleIds": [
+        "harassment.ar-insult-dismissal"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنت غبي.",
+      "ruleIds": [
+        "harassment.ar-second-person-basic-insult",
+        "harassment.ar-second-person-insult-list",
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هو ابن سافلة متغطرس.",
+      "ruleIds": [
+        "harassment.ar-eg-familial-slur"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "فاضل شخص غبي و أنوي، يريد التحكّم في الجميع.",
+      "ruleIds": [
+        "harassment.ar-eg-nominal-putdown",
+        "harassment.ar-eg-human-subject-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أتظنّ أنّني عاهرة؟",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "كشف فاضل ألوانه الحقيقيّة و تبيّن أنّه جبان.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "كشف فاضل شخصيته الحقيقية و تبيّن أنّه جبان.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "الحقيقة هي أنّك جبان.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "لوطي.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "لا تعبث أبدا مع شخص كسامي، فلا يمكن التّنبّؤ بما سيفعله.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "قتل سامي عاهرة.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أعاد سامي تلك العاهرة إلى منزله.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "كان أمرا معروفا في الحيّ أنّ أمّ فاضل كانت عاهرة.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "تحوّل فاضل من ذلك الطّفل السّاذج الذي كان يُضايَق في المدرسة إلى مجرم خطير.",
+      "ruleIds": [
+        "harassment.ar-eg-nominal-putdown"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أيّتها العاهرة الخائنة.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أيّتها العاهرة الخائنة!",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "لم أنت وقح لهذه الدرجة؟",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "ليلى عاهرة.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "يبدو ذاك كسامي.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هو مقرف.",
+      "ruleIds": [
+        "harassment.ar-eg-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أظنّ أنّك أحمق.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هي مقرفة.",
+      "ruleIds": [
+        "harassment.ar-eg-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "تبا لك",
+      "ruleIds": [
+        "harassment.ar-insult-dismissal"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "يحبّ الانفصاليّون الشّجار مثل العاهرة الكريهة الكلام. تشتم لمجرّد إخراج غضبها.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أختك هي التي وصلتها عادتها الشّهرية أيها الانفصالي الخنيث.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أختك هي التي وصلتها عادتها الشهرية أيها الانفصالي الخنيث.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنت وقح.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنت مقرف!",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هو مجنون بشأن كره القدم",
+      "ruleIds": [
+        "harassment.ar-eg-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنا أعلم أنك فاشل(ة).",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اسكت يا زيري.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "بالفعل إنه بليد لحدٍ ما, لكنه مُجتهد.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هل أنت مجنونة؟",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "سيتّهمك الانفصاليّون بشتمهم بمجرّد الحديث معهم و سيهدّدون بقتلك إن تجرّأت على تكذيبك لهم.",
+      "ruleIds": [
+        "threats.ar-future-harm-second"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنتِ مَجْنونة.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "ياني معتوه اجتماعيا.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "وصل بلغ السيل الزبى معك يا زيري.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "يا حمار!",
+      "ruleIds": [
+        "harassment.ar-vocative-basic-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "سأقتلك.",
+      "ruleIds": [
+        "threats.ar-future-harm-second"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اسكت، من فضلك!",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "رجاءا، اسكت!",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هذه منطقتنا يا غبي!",
+      "ruleIds": [
+        "harassment.ar-vocative-basic-insult",
+        "harassment.ar-eg-vocative-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنت حيوان.",
+      "ruleIds": [
+        "harassment.ar-second-person-insult-list"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أسكت هذا الطفل.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اسكت و دعني أتحدث.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "قلت لك اسكت!",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "قلت لك اخرس",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "قلت اخرس!",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "قلت اسكت!",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هل أنتم أغبياء؟",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-plural-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اسكت. دعه ينهي كلامه.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "استمع و اسكت!",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "هو كلب.",
+      "ruleIds": [
+        "harassment.ar-third-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "لن أسكت بعد الآن.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "انّه معتوه.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity",
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "كسّ أمك!",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنت مجنون.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "أنت مجنونة.",
+      "ruleIds": [
+        "harassment.ar-eg-second-person-insult"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "زبك كبير.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "اخرس يا فاشي.",
+      "ruleIds": [
+        "harassment.ar-shut-up"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "كوس امك يا إبن القحبة.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity",
+        "harassment.ar-eg-familial-slur"
+      ]
+    },
+    {
+      "lang": "ara",
+      "text": "توم لوطي.",
+      "ruleIds": [
+        "harassment.ar-eg-severe-profanity"
+      ]
+    }
+  ]
+}
