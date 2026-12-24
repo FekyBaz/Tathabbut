@@ -66,6 +66,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  canary:
+    name: External corpus canary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run the engine over ordinary Arabic it did not write
+        run: node --experimental-strip-types tools/external-corpus-canary.mjs .
+
   backend:
     name: Backend tests and lint
     runs-on: ubuntu-latest
