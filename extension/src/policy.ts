@@ -680,6 +680,12 @@ export function classifyLocally(text: string): Classification {
       // IDs are semantic and stable; append-only order is no longer required
       // for ID integrity, but insertion changes which rule fires on overlap.
       const ruleId = RULE_IDS[category][index] ?? `${category}.${index + 1}`;
+      // V17: this rule reads a single «خ», because normalizeForRules collapses a
+      // run of three or more identical letters to one. That made a lone letter -
+      // or a letter followed by a full stop, which is what a comment looks like
+      // mid-sentence while it is being typed - hide the whole comment. The run
+      // is the evidence, and it only exists before normalization.
+      if (ruleId === "harassment.ar-eg-mockery-kha-run" && !/خ{2,}/u.test(text)) continue;
       const hasExplicitArabicAddressee = category === "harassment" && ruleId === "harassment.ambiguous-mockery" &&
         /(?<!\p{L})(?:انت|انتي|انتوا|انتم)\s+/u.test(matchText);
       const hasPrizeAndPrivateSolicitation = category === "spam" && ruleId === "spam.generic-promotion" &&

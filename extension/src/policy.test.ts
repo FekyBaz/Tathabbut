@@ -1218,8 +1218,15 @@ describe("mockery: a run of خ", () => {
 
   it("matches a two-letter run and a collapsed long run the same way", () => {
     // normalizeForRules turns خخخخ into خ, so both arrive at the rule as a run.
+    // The rule requires the run in the text before normalization, so a single
+    // letter typed on its own is not mockery: it is one letter, and hiding it
+    // hid a comment mid-sentence the moment a full stop followed it.
     expect(ruleIds("خخ")).toContain("harassment.ar-eg-mockery-kha-run");
-    expect(ruleIds("خ")).toContain("harassment.ar-eg-mockery-kha-run");
+    expect(ruleIds("خخخخ")).toContain("harassment.ar-eg-mockery-kha-run");
+    expect(ruleIds("خ")).not.toContain("harassment.ar-eg-mockery-kha-run");
+    expect(hides("خ")).toBe(false);
+    expect(hides("خ.")).toBe(false);
+    expect(hides("خ .")).toBe(false);
   });
 
   it("hides the whole comment when a real sentence follows the run", () => {
