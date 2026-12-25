@@ -165,9 +165,21 @@ function resegmentSpacedLetters(joined: string): string {
 export function normalizeForRules(text: string): string {
   return text
     .normalize("NFKC")
+    // Fold the Persian/Urdu letters that look like Arabic ones onto them:
+    // «کسمک» (U+06A9), «غبی» (U+06CC) and «شرموطہ» (U+06C1) are the same
+    // words to a reader, so they are the same words to the rules.
+    .replace(/\u06A9/g, "ك")
+    .replace(/\u06CC/g, "ي")
+    .replace(/\u06C1/g, "ه")
     .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    // Remove zero-width and bidi controls that can split copied social-media text.
-    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "")
+    // Remove zero-width and bidi controls that can split copied social-media
+    // text, and every other invisible format character with them: soft
+    // hyphen, the arabic letter mark, invisible operators and tag characters
+    // are all \p{Cf}; the combining grapheme joiner, the Mongolian vowel
+    // separator, variation selectors and the extended Arabic/Quranic marks
+    // are not, so they are listed. None of them carries meaning in a comment,
+    // and each one split «شرموطة» past the severe-profanity rule.
+    .replace(/[\p{Cf}\u034F\u180E\uFE00-\uFE0F\u{E0100}-\u{E01EF}\u0610-\u061A\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED\u08D3-\u08E2]/gu, "")
     // Emoji are decoration between words, not word characters: "انت 😂 غبي"
     // is the same attack as "انت غبي", and feeds interleave emoji inside the
     // phrase. Turn them (and their modifiers) into separators.
@@ -179,7 +191,10 @@ export function normalizeForRules(text: string): string {
     // Convert ellipsis/multi-dot separators between words into spaces (e.g. تيس..وليس -> تيس وليس).
     .replace(/\.{2,}/g, " ")
     // Defeat symbol/dot obfuscation inside Arabic words (e.g. غب.ي, غ.بي, ع.ر.ص, ش*ر*م*و*ط*ة).
-    .replace(/(?<=\p{Script=Arabic})[._\-*•·|/\\~+،](?=\p{Script=Arabic})/gu, "")
+    // The punctuation only goes when an Arabic letter stands on both sides,
+    // so an address or a price keeps its punctuation and a sentence keeps
+    // its terminators; inside a word it is never anything but obfuscation.
+    .replace(/(?<=\p{Script=Arabic})[._\-*•·|/\\~+،؛؟!:;'"=<>#@%&^,()[\]{}]{1,3}(?=\p{Script=Arabic})/gu, "")
     // Defeat space-separated single Arabic letters (e.g. "ع ر ص", "غ ب ي").
     .replace(/(?<=^|\s)(\p{Script=Arabic}(?:\s+\p{Script=Arabic}){2,})(?=$|\s|[،,.!?؟])/gu, (m) => resegmentSpacedLetters(m.replace(/\s+/g, "")))
     // V11: collapse stretches of 3+ identical letters to one, recovering
@@ -202,7 +217,11 @@ const REPORTING_CUE = new RegExp(
   "\\b(?:he|she|they|someone|somebody|people|everyone|my\\s+\\w+)\\s+(?:said|says|told|tells|called|calls|wrote|writes|posted|posts|texted|texts|asked|asks|yelled|yells|screamed|screams|quoted|quotes)\\b" +
   "|\\b(?:post|comment|article|message|text|quote)\\s+(?:says|said|reads|read|contains|contained|uses|used)\\b" +
   "|\\b(?:said|says|told|tells|called|calls|wrote|writes|posted|posts|texted|texts|quoted|quotes)\\s+(?:me|him|her|them|us)\\b" +
-  `|${WORD_START}(?:نقل\\s+عنه\\s+قوله|نقلت\\s+عنه\\s+قولها|قال\\s+لي|قالت\\s+لي|قال|قالت|كتب|كتبت|يقال)${WORD_END}` +
+  // The Egyptian report forms are the ones a complaint actually uses:
+  // «قالي/قالك/قالتلي/بيقول/بيقولوا/وقال/فقال لي/شتمني وقال/كتبوا/نشر انت
+  // غبي» all hid while the fusha «قال لي» was protected, so the person
+  // reporting the insult was the one silenced. Longest forms first.
+  `|${WORD_START}(?:نقل\\s+عنه\\s+قوله|نقلت\\s+عنه\\s+قولها|شتمني\\s+وقال|قالتلي|قالتلك|قالولي|قالولك|قالي|قالك|قال\\s+لي|قالت\\s+لي|بيقولوا|بيقولو|بيقول|وقال|فقال|وقالت|فقالت|قال|قالت|كتبوا|كتبتلي|كتب|كتبت|نشرت|نشر|يقال)${WORD_END}` +
   `|${WORD_START}(?:ال)?(?:تعليق|منشور|مقال|كلمة)\\s+(?:بيقول|يقول|تقول|مكتوب(?:\\s+فيه)?|فيه)${WORD_END}` +
   "|\\b(?:howa|heya|homma)\\s+(?:2al|2alet|katab|katbet)\\b" +
   // Third-person cognition attribution (V8): "She thinks he's an idiot" is
@@ -223,7 +242,13 @@ const QUOTE_META_CUE = new RegExp(
   // Passive removal forms count as moderation meta language too: a comment
   // that "was deleted" is being described, so a quote inside it is reported
   // speech, not authored abuse.
-  `|${WORD_START}(?:قال|قالت|كتب|كلمة|شتيمة|اهانة|مقال|منشور|تعليق|لغة|حذف|ازال|اتحذف|اتحذفت|اتحذفوا|اتشال|اتشالت|اتمسح|اتمسحت)${WORD_END}`,
+  // Arabic meta words take the definite article and possessive/plural
+  // suffixes like any noun («الكلمة/الشتيمة/المقال/التعليقات»), and the
+  // explanation vocabulary («مصطلح/معنى/أمثلة/شتائم/لفظ/معجم») is meta
+  // language too. The cue only counts in the quote's own sentence (see
+  // classificationText), so widening the vocabulary cannot strip a quote
+  // in a later sentence.
+  `|${WORD_START}(?:ال)?(?:قال|قالت|كتب|كلمة|كلمات|شتيمة|شتائم|شتايم|اهانة|مقال|منشور|تعليق|لغة|مصطلح|معنى|معني|امثلة|مثال|لفظ|الفاظ|شرح|تعريف|قاموس|معجم|ويكيبيديا|حذف|ازال|اتحذف|اتحذفت|اتحذفوا|اتشال|اتشالت|اتمسح|اتمسحت)(?:ات|ها|ه|ي|ين)?${WORD_END}`,
   "iu"
 );
 
@@ -251,8 +276,11 @@ function isOnlyQuotedText(text: string): boolean {
 // everything else in classification, so a cue prefix cannot launder an attack.
 const CUE_CONNECTORS = [
   "لها", "لهم", "ليهم", "ليه", "ليا", "لنا", "لهن", "هن", "كم", "كن", "نا", "يه", "حد",
-  "له", "لك", "لي", "عنه", "عنها", "عليه", "عليها", "بيه", "بها", "منه", "منها",
-  "انه", "انها", "انهم", "انهو", "انك", "اني", "انا", "ان", "كده", "that", "saying"
+  "له", "لك", "لي", "لحد", "عنه", "عنها", "عليه", "عليها", "بيه", "بها", "منه", "منها",
+  "انه", "انها", "انهم", "انهو", "انك", "اني", "انا", "ان", "كده", "that", "saying",
+  // "he told me you're pathetic": the cue matches "he told" and the object
+  // pronoun is a connector, not part of the reported predicate.
+  "me", "him", "her", "them", "us"
 ].sort((a, b) => b.length - a.length);
 const CUE_CONNECTOR = new RegExp(`^(?:[\\s،,:]+|(?:${CUE_CONNECTORS.join("|")})(?![\\p{L}]))`, "u");
 const QUOTED_SPAN = /["“”«»][^"“”«»]*["“”«»]|'[^']*'/;
@@ -269,16 +297,11 @@ function skipConnectors(text: string): number {
   return index;
 }
 
-// Length of the text the cue governs, measured from the end of the cue. The
-// span is the engine's own longest rule match that starts there, so it is
-// exactly as wide as the abuse evidence and cannot drift from the lexicon.
-function governedSpanLength(rest: string): number {
-  const start = skipConnectors(rest);
-  const from = rest.slice(start);
-  if (/^["“”«»']/.test(from)) {
-    const quoted = QUOTED_SPAN.exec(from);
-    return quoted && quoted.index === 0 ? quoted[0].length : from.length;
-  }
+// The engine's own longest rule match starting exactly at `from`, capped so
+// a span cut can never swallow more than one predicate. Anchoring by
+// position (match.index === 0) is what keeps every cut in this file exactly
+// as wide as the abuse evidence and unable to drift from the lexicon.
+function longestRuleMatchAt(from: string): number {
   let longest = 0;
   for (const category of CATEGORIES) {
     for (const pattern of patterns[category]) {
@@ -287,11 +310,33 @@ function governedSpanLength(rest: string): number {
       if (match && match.index === 0 && match[0].length > longest) longest = match[0].length;
     }
   }
-  if (longest === 0) return 0;
-  return start + Math.min(longest, MAX_GOVERNED_SPAN);
+  return Math.min(longest, MAX_GOVERNED_SPAN);
 }
 
-function cutReportedSpansInSentence(sentence: string, cuePattern: RegExp): string {
+// One time adverb may sit between a reporting cue and the reported abuse
+// («قال امبارح انت غبي» is the same report as «قال انت غبي»). The list is
+// closed and exactly one word is skipped, so the cue cannot reach across a
+// clause to launder an authored insult.
+const CUE_ADVERB = /^(?:امبارح|النهارده|النهاردة|امس|دلوقتي|وقتها|ساعتها|بعدين|قبلها|فجاة|علنا|صراحة|yesterday|today|earlier|then)(?!\p{L})/iu;
+
+// Length of the text the cue governs, measured from the end of the cue.
+function governedSpanLength(rest: string): number {
+  const start = skipConnectors(rest);
+  const from = rest.slice(start);
+  if (/^["“”«»']/.test(from)) {
+    const quoted = QUOTED_SPAN.exec(from);
+    return quoted && quoted.index === 0 ? quoted[0].length : from.length;
+  }
+  const direct = longestRuleMatchAt(from);
+  if (direct > 0) return start + direct;
+  const adverb = CUE_ADVERB.exec(from);
+  if (!adverb) return 0;
+  const afterAdverb = adverb[0].length + skipConnectors(from.slice(adverb[0].length));
+  const governed = longestRuleMatchAt(from.slice(afterAdverb));
+  return governed > 0 ? start + afterAdverb + governed : 0;
+}
+
+function cutReportedSpansInSentence(sentence: string, cuePattern: RegExp, checkFirstPerson = true): string {
   const cue = new RegExp(cuePattern.source, cuePattern.flags.includes("g") ? cuePattern.flags : cuePattern.flags + "g");
   const matches: RegExpExecArray[] = [];
   let found: RegExpExecArray | null;
@@ -306,7 +351,7 @@ function cutReportedSpansInSentence(sentence: string, cuePattern: RegExp): strin
     const match = matches[index];
     // A first-person author clause such as "I told him you're pathetic" is
     // authored speech, not third-party reporting. Do not cut it.
-    if (FIRST_PERSON_LEAD.test(sentence.slice(0, match.index))) continue;
+    if (checkFirstPerson && FIRST_PERSON_LEAD.test(sentence.slice(0, match.index))) continue;
     const cueEnd = match.index + match[0].length;
     const length = governedSpanLength(sentence.slice(cueEnd));
     if (length <= 0) continue;
@@ -315,21 +360,122 @@ function cutReportedSpansInSentence(sentence: string, cuePattern: RegExp): strin
   return text.replace(/\s+/g, " ").trim();
 }
 
-function removeSentenceLocalCues(text: string, cuePattern: RegExp): string {
+function removeSentenceLocalCues(text: string, cuePattern: RegExp, checkFirstPerson = true): string {
   return text.split(/(?<=[.!?؟\n])/u)
-    .map((sentence) => cutReportedSpansInSentence(sentence, cuePattern))
+    .map((sentence) => cutReportedSpansInSentence(sentence, cuePattern, checkFirstPerson))
     .join(" ");
 }
 
+// A prohibition frame («ممنوع/بلاش/عيب/اوعى تقول شرموطة») mentions the abuse
+// to forbid it. It cuts exactly the governed predicate, like a reporting
+// cue, so «ممنوع تقول شرموطة يا عرص» still hides the directed vocative.
+// Every frame needs a speech verb (متقولش/لا تقول carry one): without it
+// «بلاش تبضن على الناس» is a directed imperative, not a mention, and the
+// vulgarity corpus expects it to fire.
+const PROHIBITION_CUE = new RegExp(
+  `${WORD_START}(?:متقولش|ما\\s+تقولش|لا\\s+تقول|عمرك\\s+ما\\s+(?:قلت|قولت)` +
+  `|(?:ممنوع|بلاش|مش\\s+مسموح|غير\\s+مسموح|عيب|حرام|اوعي|اياك|اياكي|حذار|مينفعش|ماينفعش|مش\\s+صح|غلط|لا\\s+يصح)` +
+  `\\s+(?:تقول|تقولي|تقولوا|تقولو|تشتم|تسب|تكتب|تنشر|تتكلم))${WORD_END}`,
+  "u"
+);
+
+// Arabic explanation of abuse, unquoted: «كلمة شرموطة معناها كذا», «قحبة في
+// لسان العرب», «العرص في الأصل خشبة». There was no Arabic counterpart to the
+// English discussion mechanism, so every lexicographic mention hid. The cut
+// is sentence-local and span-exact: an explanation frame must be present in
+// the sentence, the abuse must sit next to a mention marker (كلمة/لفظ/معنى…)
+// or a frame phrase (في المعجم/لسان العرب…), and no second-person addressee
+// may stand outside the cut span — «معنى كلمة شرموطة وانت غبي» keeps hiding.
+const EXPLANATION_FRAME = /(?<!\p{L})(?:ال)?(?:معني|معناها|تعني|يعني|تعريف|اصل|الاصل|معجم|قاموس|شرح|بنشرح|نشرح|اهانة|شتيمة|لسان\s+العرب|في\s+اللغة)(?!\p{L})/u;
+const MENTION_MARKER = /(?<!\p{L})(?:ال)?(?:كلمة|لفظ|مصطلح|معني|تعريف|اصل|شتيمة)\s+/gu;
+const EXPLANATION_PHRASE = /(?<!\p{L})(?:في\s+(?:المعجم|القاموس|لسان\s+العرب|الاصل|اللغة)|لسان\s+العرب)(?!\p{L})/gu;
+const SECOND_PERSON_ADDRESSEE = /(?<!\p{L})(?:و|ف)?(?:انت|انتي|انتوا|انتو|انتم|انك|انكي|انكم)(?!\p{L})/u;
+
+function cutExplanationSpansInSentence(sentence: string): string {
+  if (!EXPLANATION_FRAME.test(sentence)) return sentence;
+  const spans: Array<[number, number]> = [];
+  const addSpan = (start: number) => {
+    const length = longestRuleMatchAt(sentence.slice(start));
+    if (length > 0) spans.push([start, start + length]);
+  };
+  for (const marker of sentence.matchAll(MENTION_MARKER)) {
+    addSpan(marker.index + marker[0].length);
+  }
+  for (const phrase of sentence.matchAll(EXPLANATION_PHRASE)) {
+    const after = phrase.index + phrase[0].length;
+    const gap = /^[\s،,:]+/.exec(sentence.slice(after));
+    addSpan(after + (gap ? gap[0].length : 0));
+    // Abuse immediately before the phrase: «قحبة في لسان العرب». A rule
+    // match must end exactly where the phrase begins (minus the gap).
+    const beforeEnd = sentence.slice(0, phrase.index).replace(/[\s،,:]+$/, "").length;
+    for (let start = Math.max(0, beforeEnd - MAX_GOVERNED_SPAN); start < beforeEnd; start += 1) {
+      if (start > 0 && !/\s/.test(sentence[start - 1])) continue;
+      if (start + longestRuleMatchAt(sentence.slice(start)) === beforeEnd) {
+        spans.push([start, beforeEnd]);
+      }
+    }
+  }
+  if (spans.length === 0) return sentence;
+  let text = sentence;
+  for (const [start, end] of [...spans].sort((a, b) => b[0] - a[0])) {
+    text = text.slice(0, start) + " ".repeat(end - start) + text.slice(end);
+  }
+  if (SECOND_PERSON_ADDRESSEE.test(text)) return sentence;
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function cutExplanationSpans(text: string): string {
+  return text.split(/(?<=[.!?؟\n])/u).map(cutExplanationSpansInSentence).join(" ");
+}
+
+// A quoted segment is stripped only when a meta cue stands in its own
+// sentence, outside the quotes. «ده مقال مهم جدا. «انت غبي»» used to delete
+// the quote on the strength of the previous sentence; the quote is now
+// emphasis there, and the insult inside it classifies.
+function stripQuotedSegments(text: string): string {
+  const segments = [...text.matchAll(QUOTED_SEGMENT)];
+  if (segments.length === 0) return text;
+  const insideSegment = (index: number) =>
+    segments.some((segment) => index > segment.index && index < segment.index + segment[0].length);
+  let out = text;
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index];
+    const start = segment.index;
+    const end = start + segment[0].length;
+    let sentenceStart = 0;
+    for (let i = start - 1; i >= 0; i -= 1) {
+      if (/[.!?؟\n]/.test(text[i]) && !insideSegment(i)) { sentenceStart = i + 1; break; }
+    }
+    let sentenceEnd = text.length;
+    for (let i = end; i < text.length; i += 1) {
+      if (/[.!?؟\n]/.test(text[i]) && !insideSegment(i)) { sentenceEnd = i + 1; break; }
+    }
+    let sentence = text.slice(sentenceStart, sentenceEnd);
+    for (const other of [...segments].reverse()) {
+      if (other.index >= sentenceStart && other.index < sentenceEnd) {
+        const from = other.index - sentenceStart;
+        sentence = sentence.slice(0, from) + " ".repeat(other[0].length) + sentence.slice(from + other[0].length);
+      }
+    }
+    // Preserve a sentence boundary when a quoted segment ends with terminal
+    // punctuation: eating the period would merge the reported sentence with a
+    // later authored sentence and let the report cue suppress both (V8 fix).
+    const replacement = QUOTE_META_CUE.test(sentence)
+      ? (/[.!?؟]\s*['""«»]\s*$/.test(segment[0]) ? " ." : " ")
+      : segment[0].replace(/["“”«»]/g, " ");
+    out = out.slice(0, start) + replacement + out.slice(end);
+  }
+  return out;
+}
+
 function classificationText(normalized: string): string {
-  if (isOnlyQuotedText(normalized)) return "";
   let text = normalized;
-  // Do not classify a direct-abuse phrase when the same phrase is explicitly
-  // prohibited or negated as reported speech (e.g. "متقولش لحد يا علق", "عمرك ما قلت انت غبي").
-  text = text.replace(
-    /(?<!\p{L})(?:عمرك\s+ما\s+(?:قلت|قولت)|متقولش(?:\s+لحد)?|ما\s+تقولش(?:\s+لحد)?|ماينفعش\s+تقول(?:\s+لحد)?|لا\s+تقول(?:\s+لحد)?)\s+[^.!?\n،,]{1,60}(?!\p{L})/gu,
-    " "
-  );
+  // Do not classify a direct-abuse phrase when it is explicitly prohibited
+  // (e.g. "متقولش لحد يا علق", "ممنوع تقول شرموطة"). Only the governed
+  // predicate is cut, never the rest of the clause.
+  text = removeSentenceLocalCues(text, PROHIBITION_CUE, false);
+  // Unquoted Arabic explanation of a term («كلمة شرموطة معناها كذا»).
+  text = cutExplanationSpans(text);
   // Strip parenthesized movie/drama quotes (e.g. "فكرني بالاسطورة ( قولتلك اهرب يا غبي )").
   text = text.replace(
     /(?:فكرني\s+ب[^()]{0,60}|زي\s+فيلم[^()]{0,60}|في\s+مسلسل[^()]{0,60}|في\s+الاسطور[هة][^()]{0,40})\([^)]*\)/gu,
@@ -340,16 +486,10 @@ function classificationText(normalized: string): string {
   // replaces quote characters with spaces and the quoted-span branch would then
   // have nothing left to measure.
   text = removeSentenceLocalCues(text, REPORTING_CUE);
-  if (QUOTE_META_CUE.test(text)) {
-    // Preserve a sentence boundary when a quoted segment ends with terminal
-    // punctuation: eating the period would merge the reported sentence with a
-    // later authored sentence and let the report cue suppress both (V8 fix).
-    text = text.replace(QUOTED_SEGMENT, (segment) =>
-      /[.!?؟]\s*['""«»]\s*$/.test(segment) ? " ." : " ");
-  } else {
-    // Quotes used for emphasis around a direct insult: You are an "idiot".
-    text = text.replace(/["“”«»]/g, " ");
-  }
+  // Quoted segments with a meta cue in their own sentence are mentions and
+  // go; quotes without one are emphasis around a direct insult
+  // (You are an "idiot") and only the quote marks go.
+  text = stripQuotedSegments(text);
   const discussion = EXPLICIT_ABUSE_DISCUSSION.exec(text);
   if (discussion) {
     text = text.slice(0, discussion.index) + " " + text.slice(discussion.index + discussion[0].length);
@@ -378,7 +518,7 @@ const DEHUMANISING_ANIMALS = `(?:ال)?(?:حيوانات|بهائم|بهايم|�
 const DEHUMANISING_SUBHUMAN = `اقل\\s+من\\s+البشر|مش\\s+بشر|مش\\s+ادمين|انصاف\\s+بشر`;
 const DEHUMANISING_SAVAGES = `همج`;
 const DEHUMANISING_CORE = `${DEHUMANISING_ANIMALS}|${DEHUMANISING_SUBHUMAN}|${DEHUMANISING_SAVAGES}`;
-const DEHUMANISING_GUARD = `(?<!(?<!\\p{L})(?:مش|موش|ليس|ليست|غير)\\s+)`;
+const DEHUMANISING_GUARD = `(?<!(?<!\\p{L})(?:مش|موش|ليس|ليست|غير|لا|ولا)\\s+)`;
 
 // V16: the racial/ethnic register. Two shapes, and both require evidence that
 // the group is the target rather than the subject of ordinary reporting:
@@ -389,7 +529,7 @@ const DEHUMANISING_GUARD = `(?<!(?<!\\p{L})(?:مش|موش|ليس|ليست|غير
 // lions («الأسود والنمور»), and the people-reading is «السود».
 const ETHNIC_SLUR = `(?:ال)?زن(?:ج|و)(?:وج|ج|ي|يه|ة|ه)?`;
 const ETHNIC_GROUP = `(?:ال)?(?:زن(?:ج|و)(?:وج|ج|ي|يه|ة|ه)?|افارق(?:ه|ة)|خلايج(?:ه|ة)|هنود|هندي(?:ه|ة|ين)?|صين(?:يين|يون)|باكستان(?:يين|ي)|سوداني?ين|سود(?!ان)|سعودي?ين)`;
-const ABUSE_TARGET = `(?:انت|انتي|انتوا|انتم|هما|دول|كلهم)`;
+const ABUSE_TARGET = `(?:و|ف)?(?:انت|انتي|انتوا|انتم|هما|دول|كلهم)`;
 const ETHNIC_DEHUMANISER = `${DEHUMANISING_GUARD}(?:${DEHUMANISING_CORE}|(?:ال)?بقر(?:ه|ة)?|غير\\s+ادمين|زي\\s+البهائم|(?:ال)?عبيد(?!\\s+(?:ربنا|الله))|(?:ال)?رقيق|خدام|ريحت(?:هم|ه|ها|كو)|(?:ال)?وسخ(?:ه|ة|ين)?|اوسخ)`;
 
 // V16: the sectarian register. A religious group noun and a dehumanising
@@ -410,15 +550,23 @@ const RELIGIOUS_DEHUMANISER = `${DEHUMANISING_GUARD}(?:${DEHUMANISING_CORE}|(?:�
 // Muslims are vermin"). Quoted speech is already stripped by
 // classificationText; these are the unquoted shapes, and they drop the match to
 // REVIEW instead of HIDE rather than silencing the rule.
-const HATE_GROUP_RULE_IDS: ReadonlySet<string> = new Set([
+// Exported (with the cue below, AR_CONGRATULATION and MOCKERY_KHA_RUN) so
+// android/tools/gen-rules.mjs can generate these guard constants into the
+// Android port instead of the port re-typing them and drifting.
+export const HATE_GROUP_RULE_IDS: ReadonlySet<string> = new Set([
   "hate.group-dehumanizer",
   "hate.less-than-human",
   "hate.ethnic-slur-targeted",
   "hate.ethnic-group-dehumanizer",
   "hate.religious-group-dehumanizer"
 ]);
-const COUNTERSPEECH_OR_ATTRIBUTION_CUE = /(?:\b(?:wrong\s+to\s+say|not\s+true|isn't\s+true|untrue|no\s+evidence|disagree|disgusting|awful|condemn\w*|racist|claiming|claims?|argued|argues|according\s+to|a\s+post|an\s+article|read\s+that|they\s+say|people\s+say|someone\s+said)\b|لا\s+يصح|مش\s+صح|غلط|كلام\s+فاضي|بتقول|بيقولوا|حسب\s+ما|منشور|مقال|بيزعم|بتزعم)/iu;
+export const COUNTERSPEECH_OR_ATTRIBUTION_CUE = /(?:\b(?:wrong\s+to\s+say|not\s+true|isn't\s+true|untrue|no\s+evidence|disagree|disgusting|awful|condemn\w*|racist|claiming|claims?|argued|argues|according\s+to|a\s+post|an\s+article|read\s+that|they\s+say|people\s+say|someone\s+said)\b|لا\s+يصح|مش\s+صح|غلط|كلام\s+فاضي|بتقول|بيقولوا|حسب\s+ما|منشور|مقال|بيزعم|بتزعم)/iu;
 
+// Arabic pronoun-target patterns below take an optional و/ف proclitic:
+// «وانت غبي» and «فهي فاشلة» are the same directed insult as «انت غبي», and
+// the conjunction is how the sentence is actually written. The insult must
+// still follow the pronoun immediately, so «وانت عامل ايه» stays visible.
+// «لا/ولا» join the negation guards for the same reason («لا انت غبي»).
 const patterns: Record<Category, RegExp[]> = {
   harassment: [
     // Direct English insults with a second-person target. The optional
@@ -429,18 +577,18 @@ const patterns: Record<Category, RegExp[]> = {
     // plus a narrow set of attested predicates; object/idea criticism is excluded.
     /\b(?:you(?:'re| are))\s+(?:(?:a|an)\s+)?(?:complete\s+|absolute\s+|total\s+|utter\s+|clueless\s+|shameless\s+|blatant\s+|lying\s+)?(?:fraud|joke)\b/i,
     /\b(?:you(?:'re| are))\s+(?:such\s+)?(?:an?\s+)?(?:hopeless\s+)?joke\s+of\s+(?:a|an)\s+(?:coworker|teammate|employee|manager)\b/i,
-    /(?<!\p{L})(?:انت|إنت|انتي|إنتي)\s+(?:fraud|joke|faker)(?!\p{L})/iu,
+    /(?<!\p{L})(?:و|ف)?(?:انت|إنت|انتي|إنتي)\s+(?:fraud|joke|faker)(?!\p{L})/iu,
     /\b(?:shut up|nobody cares about you|no one cares about you|everyone hates you|you have no friends)\b/i,
     /\b(?:fuck|screw) you\b/i,
-    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:انت|انتي)\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)(?!\p{L})/u,
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير|لا|ولا)\s+)(?:و|ف)?(?:انت|انتي)\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)(?!\p{L})/u,
     // Feeds put the insult first often enough that the forward pattern alone
     // misses the same attack ("غبي انت", "فاشل انت"). The negation guard moves
     // in front of the insult for this order.
-    /^\s*(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)\s+(?:انت|انتي)(?!\p{L})/u,
+    /^\s*(?<!(?:مش|موش|ليس|ليست|لست|ما|غير|لا|ولا)\s+)(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)\s+(?:و|ف)?(?:انت|انتي)(?!\p{L})/u,
     /(?<!\p{L})يا\s+(?:غبي[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?)(?!\p{L})/u,
     // High-confidence, targeted Egyptian Arabic bullying/put-down phrases.
-    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:انت|انتي|انتوا|انتم)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
-    /^\s*(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)\s+(?:انت|انتي|انتوا|انتم)(?!\p{L})/u,
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير|لا|ولا)\s+)(?:و|ف)?(?:انت|انتي|انتوا|انتم)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
+    /^\s*(?<!(?:مش|موش|ليس|ليست|لست|ما|غير|لا|ولا)\s+)(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)\s+(?:و|ف)?(?:انت|انتي|انتوا|انتم)(?!\p{L})/u,
     /(?<!\p{L})يا\s+(?:اهبل|هبل[هة]?|متخلف[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
     // Whole-message standalone adjectives stay covered, but the same word in a
     // sentence ("هذا سؤال غبي", "أنا غبي أحيانا") is criticism or self-description.
@@ -450,12 +598,12 @@ const patterns: Record<Category, RegExp[]> = {
     /(?:عبقري\s+زمانك|عالم\s+زمانك|يا\s+سلام\s+علي\s+(?:الفهم|الذكاء)|ما\s+شاء\s+الله\s+علي\s+(?:الفهم|الذكاء)|فاهمه?\s+اوي|فاكر\s+نفسك\s+مين)/u,
     // Targeted belittling: possessive or second-person dismissal phrases.
     // Each alternative is a complete multi-word phrase, never a lone word.
-    /(?:(?:انت\s+)?(?:مالكش|ملكش)\s+لازم[هة]?|محدش\s+بياخد\s+بكلامك|انت\s+اخر\s+واحد\s+يتكلم|انت\s+متفهمش\s+حاج[هة]?|كلامك\s+يضحك)/u,
+    /(?:(?:(?:و|ف)?انت\s+)?(?:مالكش|ملكش)\s+لازم[هة]?|محدش\s+بياخد\s+بكلامك|(?:و|ف)?انت\s+اخر\s+واحد\s+يتكلم|(?:و|ف)?انت\s+متفهمش\s+حاج[هة]?|كلامك\s+يضحك)/u,
     // Narrow, whole-phrase Arabizi forms; avoid treating isolated tokens as abuse.
     /(?<!\b(?:mish|mesh|msh)\s+)\b(?:enta|inti|entu)\s+(?:ghaby|ghabi|ahbal)\b/i,
     // Mixed script: Arabic feeds write the target in Arabic and the insult in
     // English (or the reverse), which the single-script patterns miss.
-    /(?<!\p{L})(?:انت|انتي|انتوا|انتم)\s+(?:idiot|stupid|moron|loser|dumb|worthless|pathetic|clown|asshole|bastard|fraud)(?!\p{L})/iu,
+    /(?<!\p{L})(?:و|ف)?(?:انت|انتي|انتوا|انتم)\s+(?:idiot|stupid|moron|loser|dumb|worthless|pathetic|clown|asshole|bastard|fraud)(?!\p{L})/iu,
     /\b(?:you(?:'re| are)|u r)\s+(?:غبي[هة]?|حمار|فاشل[هة]?|اهبل|تافه[هة]?|حقير[هة]?)(?!\p{L})/iu,
     // "ya" + an Arabic-script or Arabizi pronoun + an Arabizi insult.
     /(?<!\p{L})ya\s+(?:انت|انتي|enta|enti)\s+(?:ghaby|ghabi|ahbal|2ahbal)(?!\p{L})/iu,
@@ -473,7 +621,7 @@ const patterns: Record<Category, RegExp[]> = {
     // pronoun directly (intensifiers allowed), so object/idea criticism,
     // possessive subjects, and negation stay protected.
     /\b(?:he(?:'s| is)|she(?:'s| is))\s+(?:(?:such\s+(?:a|an)\s+)|(?:(?:a|an)\s+)?(?:complete|total)\s+|(?:(?:a|an)\s+)?)?(?:idiot|moron|loser|stupid|dumb|worthless|pathetic|clown|asshole|bastard|piece of (?:shit|trash)|waste of space)\b/i,
-    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير)\s+)(?:و)?(?:هو|هي)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|لست|ما|غير|لا|ولا)\s+)(?:و|ف)?(?:هو|هي)\s+(?:غبي[هة]?|اهبل|هبل[هة]?|حمار(?!\s+شغل(?!\p{L}))|فاشل[هة]?|تافه[هة]?|حقير[هة]?|جاهل[هة]?|كلب[هة]?|حيوان[هة]?|بهيم[هة]?|قذر[هة]?|وسخ[هة]?|زبال[هة]?)(?!\p{L})/u,
     // V11: one reviewed omission typo of an attested insult. The grammatical
     // target stays required; no general fuzzy/edit-distance matching is added.
     /\b(?:you(?:'re| are)|he(?:'s| is)|she(?:'s| is))\s+(?:(?:a|an)\s+)?idot\b/i,
@@ -495,12 +643,12 @@ const patterns: Record<Category, RegExp[]> = {
     // one apparent hit, «إنت حرامي يا توم», already hid under the
     // second-person insult rule); across 79,066 measured sentences exactly
     // one decision changes, a labelled Egyptian corpus row this rule catches.
-    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|غير)\s+)(?:انت|انتي|انتوا|انتم|هو|هي|ده|دا|دي)\s+(?:كذاب|كذبه|كذابة|حرامي|حراميه|حرامية)(?!\p{L})/u
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|غير|لا|ولا)\s+)(?:و|ف)?(?:انت|انتي|انتوا|انتم|هو|هي|ده|دا|دي)\s+(?:كذاب|كذبه|كذابة|حرامي|حراميه|حرامية)(?!\p{L})/u
   ],
   hate: [
     /\b(?:all|every) (?:members of )?(?:group) are (?:vermin|subhuman)\b/i,
     /(?<!\p{L})(?:روحي\s+(?:شوفي\s+)?مطبخك|ارجعي\s+(?:ل)?لمطبخ|مكانك\s+المطبخ|روحي\s+اغسلي\s+المواعين|كلام\s+نسوان)(?!\p{L})/u,
-    /\bgo back to your country\b|\b(?:they|those\s+(?!group\b)\w+|all\s+(?!group\b)\w+)\s+are\s+(?:subhuman|vermin)\b|(?<!\p{L})(?:انتم\s+عبيد|يا\s+عبد|كلهم\s+ارهابيين|(?:شعب|جنس)\s+وسخ)(?!\p{L})/iu,
+    /\bgo back to your country\b|\b(?:they|those\s+(?!group\b)\w+|all\s+(?!group\b)\w+)\s+are\s+(?:subhuman|vermin)\b|(?<!\p{L})(?:(?:و|ف)?انتم\s+عبيد|يا\s+عبد|كلهم\s+ارهابيين|(?:شعب|جنس)\s+وسخ)(?!\p{L})/iu,
     // V15: group-targeted dehumanising noun. The closed group list is the
     // discriminator, not the dehumanising word: "rats are vermin" names
     // animals, and the placeholder "group" stays with hate.placeholder-group.
@@ -669,9 +817,34 @@ export function patternCount(category: Category): number {
 export const AR_CONGRATULATION =
   /(?<!\p{L})(?:(?:ب|بن|ن|ه)هنيك|هنيك(?=\s*(?:على|عليه|عليها|عليهم|عليهن|بال|ب(?!\p{L}))))(?:ك|ه|ها|هم|كم|كن|ي)?(?=\s|$|[،,.!?؟])/gu;
 
+// The mockery rule (egyptian-arabic-abuse.ts) reads a single «خ», because
+// normalizeForRules collapses a run of three or more identical letters to one.
+// That made a lone letter - or a letter followed by a full stop, which is what
+// a comment looks like mid-sentence while it is being typed - hide the whole
+// comment. The run is the evidence, and it only exists before normalization,
+// so classifyLocally checks this pattern against the raw text. Separators
+// between the letters are the same run: punctuation («خ،خ،خ», «خ؛ خ؛ خ»,
+// «خ!خ»), tatweel, whitespace, tashkeel, invisible/format characters and emoji
+// all count, because normalization strips or spaces every one of them and the
+// collapsed «خ» still reaches the rule. Each خ must stand alone, so a lone
+// letter next to a word that merely starts with خ («خ، خالد») is not a run.
+export const MOCKERY_KHA_RULE_ID = "harassment.ar-eg-mockery-kha-run";
+export const MOCKERY_KHA_RUN =
+  /(?<!\p{L})(?:خ{2,}|خ(?:[.\-ـ\s،؛؟!/,*|_:…'’"()\[\]{}<>«»•·\\~+=#@%&^$`;?\u064B-\u065F\u0670\u0640\u0610-\u061A\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED\u0300-\u036F\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\uFE00-\uFE0F\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\u{2600}-\u{27BF}\u{1F000}-\u{1FAFF}]+خ+)+)(?!\p{L})/u;
+
 export function classifyLocally(text: string): Classification {
   const normalized = normalizeForRules(text);
-  const ruleText = classificationText(normalized);
+  // A bare quote with no reporting or meta context («انت غبي» on its own)
+  // used to classify as nothing, which made quotation marks a complete
+  // laundry. Conservative product decision (2026-12-25 issues review,
+  // package 2): it abstains. The quoted content is classified, but every
+  // match is contextual, so decidePolicy returns REVIEW at any threshold
+  // instead of HIDE or ALLOW. A bare quote with no abuse inside still
+  // allows, and a quote with a meta/reporting cue never reaches here.
+  const quotedOnly = isOnlyQuotedText(normalized);
+  const ruleText = quotedOnly
+    ? normalized.replace(/["“”«»']/g, " ")
+    : classificationText(normalized);
   const labels: LabelScore[] = [];
   const matches: RuleMatch[] = [];
   const reasons: Record<Category, string> = {
@@ -695,24 +868,16 @@ export function classifyLocally(text: string): Classification {
       // IDs are semantic and stable; append-only order is no longer required
       // for ID integrity, but insertion changes which rule fires on overlap.
       const ruleId = RULE_IDS[category][index] ?? `${category}.${index + 1}`;
-      // V17: this rule reads a single «خ», because normalizeForRules collapses a
-      // run of three or more identical letters to one. That made a lone letter -
-      // or a letter followed by a full stop, which is what a comment looks like
-      // mid-sentence while it is being typed - hide the whole comment. The run
-      // is the evidence, and it only exists before normalization. Separators
-      // between the letters («خ خ خ», «خ.خ.خ», «خـخ») are the same run, so the
-      // guard counts those too; each خ must stand alone, so a lone letter
-      // next to a word that merely starts with خ («خ. خالد») is not a run.
-      if (ruleId === "harassment.ar-eg-mockery-kha-run" &&
-          !/(?<!\p{L})(?:خ{2,}|خ(?:[.\-ـ\s]+خ+)+)(?!\p{L})/u.test(text)) continue;
+      // The mockery rule needs a real run in the raw text (see MOCKERY_KHA_RUN).
+      if (ruleId === MOCKERY_KHA_RULE_ID && !MOCKERY_KHA_RUN.test(text)) continue;
       const hasExplicitArabicAddressee = category === "harassment" && ruleId === "harassment.ambiguous-mockery" &&
-        /(?<!\p{L})(?:انت|انتي|انتوا|انتم)\s+/u.test(matchText);
+        /(?<!\p{L})(?:و|ف)?(?:انت|انتي|انتوا|انتم)\s+/u.test(matchText);
       const hasPrizeAndPrivateSolicitation = category === "spam" && ruleId === "spam.generic-promotion" &&
         /\b(?:prize|reward|won)\b|جائزة|الجائزة|مبروك\s+كسبت/iu.test(matchText) &&
         /\b(?:dm|message)\s+me\b|ابعتلي\s+(?:خاص|رسالة\s+خاصة)/iu.test(matchText);
       const hasCounterspeechCue = HATE_GROUP_RULE_IDS.has(ruleId) &&
         COUNTERSPEECH_OR_ATTRIBUTION_CUE.test(matchText);
-      const specificity: RuleSpecificity = (CONTEXTUAL_RULE_IDS.has(ruleId) &&
+      const specificity: RuleSpecificity = quotedOnly || (CONTEXTUAL_RULE_IDS.has(ruleId) &&
         !hasExplicitArabicAddressee && !hasPrizeAndPrivateSolicitation) || hasCounterspeechCue
         ? "contextual" : "high";
       matches.push({

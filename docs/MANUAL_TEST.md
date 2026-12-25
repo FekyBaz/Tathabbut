@@ -9,7 +9,7 @@ Automated checks cannot reproduce Facebook's live DOM, a logged-in profile, brow
 - [ ] Enable Tathabbut and confirm the browser reports no manifest or script errors.
 - [ ] Confirm the popup has no API URL or remote classification controls.
 - [ ] Confirm the installed package manifest has only `storage`, `alarms`, and Facebook host access, plus the `background.js` service worker; no optional origins.
-- [ ] Confirm default filtering is on, all four categories are selected, and the threshold is 85%.
+- [ ] Confirm default filtering is on, all four categories are selected, and the blocking-sensitivity slider reads 67% (the stored threshold 0.85 shown in diagnostics).
 
 ## Local filtering behavior
 
@@ -19,7 +19,7 @@ Use self-authored or otherwise consent-safe examples only.
 - [ ] Confirm one documented high-specificity harassment example is hidden (HIDE).
 - [ ] Confirm an ambiguous contextual example stays visible for review (REVIEW).
 - [ ] Reveal a hidden item and confirm its text is restored.
-- [ ] Change settings and confirm content is re-evaluated.
+- [ ] Change a filtering setting (sensitivity, categories, keywords) and confirm content is re-evaluated; change only the language or diagnostics toggle and confirm a manually revealed item stays revealed with re-labelled controls.
 - [ ] Restart the browser and confirm preferences persist.
 - [ ] Enable diagnostics and confirm status updates; disable diagnostics afterwards.
 - [ ] Observe a long feed for responsiveness, memory growth, and queue backpressure.
@@ -32,6 +32,31 @@ Use self-authored or otherwise consent-safe examples only.
 - [ ] Confirm the reveal button still works after answering, and that the exported JSON (popup → "تصدير الأحكام") contains the hidden text, the verdict, and the rule identifiers, with no URL, author, or account data.
 - [ ] Confirm the export warning is visible next to the export button in both Arabic and English.
 - [ ] With storage unavailable (or a rejected write), answering must show the "not saved" message and leave both buttons usable, and the verdict must not appear in the popup count.
+
+## DOM surface measurement (live capture required before selector changes)
+
+Discovery is structural: `role="article"`, comment units, standalone text
+blocks and the mobile/SSR text component, wherever they appear. The surfaces
+below are **not** proven to use those shapes, so no selector targets them
+yet. For each one, on a logged-in test profile with self-authored content,
+record only the structure — ancestor chain of roles/`data-testid`/
+`data-mcomponent`, whether the text sits inside `role="button"`, and whether
+it is carried in `aria-label`/`alt`/`title` instead of text nodes. Never
+record real post text, names, or links. A surface earns a selector only from
+its capture, kept as narrow as the capture allows, with a fixture test.
+
+- [ ] Overlay reel comments (not the side panel, which reuses article units).
+- [ ] Stories (caption and reply text).
+- [ ] Search-result snippets.
+- [ ] Notifications list items.
+- [ ] Messenger chat bubbles on facebook.com (messenger.com is out of host permissions).
+- [ ] Profile bio / intro text.
+- [ ] Watch surface comments.
+- [ ] Image `alt` text and `aria-label`-only text on cards.
+- [ ] Any shadow DOM or iframe carrying feed text.
+
+Until a box is checked with a capture attached to the change, treat that
+surface as uncovered rather than guessing a selector for it.
 
 ## Platform coverage record
 

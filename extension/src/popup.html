@@ -51,14 +51,14 @@
       <label><input type="checkbox" name="category" value="threats" /> <span id="cat-threats"></span></label>
       <label><input type="checkbox" name="category" value="spam" /> <span id="cat-spam"></span></label>
     </fieldset>
-    <label for="threshold"><span id="thresholdLabel"></span> <strong id="thresholdValue">85%</strong></label>
-    <input id="threshold" type="range" min="50" max="99" value="85" />
+    <label for="threshold"><span id="thresholdLabel"></span> <strong id="thresholdValue">67%</strong></label>
+    <input id="threshold" type="range" min="50" max="100" value="67" />
     <fieldset>
       <legend id="customTermsLegend"></legend>
       <p class="muted" id="customTermsHint"></p>
       <div class="row">
-        <input id="customTermInput" type="text" maxlength="60" autocomplete="off" spellcheck="false" dir="auto" />
-        <button id="customTermAdd" type="button"></button>
+        <input id="customTermInput" type="text" disabled maxlength="60" autocomplete="off" spellcheck="false" dir="auto" />
+        <button id="customTermAdd" type="button" disabled></button>
       </div>
       <p class="muted"><span id="customTermCount">0/50</span></p>
       <ul class="chips" id="customTermChips"></ul>
@@ -69,7 +69,7 @@
       <option value="ar" id="lang-ar"></option>
       <option value="en" id="lang-en"></option>
     </select>
-    <p><button id="save" type="button"></button></p>
+    <p><button id="save" type="button" disabled></button></p>
     <p id="status" role="status" aria-live="polite"></p>
     <fieldset>
       <legend id="feedbackLegend"></legend>

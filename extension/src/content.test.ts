@@ -251,7 +251,9 @@ describe("narrow hide targets (parent-container false positive)", () => {
     (child.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
     expect(isHidden(child)).toBe(false);
 
-    storedSettings = { ...DEFAULT_SETTINGS, language: "en" };
+    // A filtering change (threshold, here with the language) invalidates the
+    // manual reveal; a language-only change must not (covered below).
+    storedSettings = { ...DEFAULT_SETTINGS, language: "en", threshold: 0.8 };
     fireStorageChange();
     await vi.waitFor(() => expect(isHidden(child)).toBe(true));
     expect((child.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).textContent)
@@ -560,14 +562,16 @@ describe("content lifecycle on feed fixtures", () => {
     expect((latest as unknown as { skippedUnchanged: number }).skippedUnchanged).toBeGreaterThanOrEqual(0);
     expect((latest as unknown as { skippedEmpty: number }).skippedEmpty).toBeGreaterThanOrEqual(0);
     // Re-evaluations triggered by our own reveal-button insertions must
-    // surface as unchanged skips, never as new submissions.
+    // surface as unchanged skips, never as new submissions. The counter may
+    // arrive on the trailing status write (up to the 1s throttle interval
+    // after the last forced write), so allow for that.
     await vi.waitFor(() => {
       const settled = localSets
         .map((items) => items[STATUS_KEY])
         .filter((value): value is Record<string, unknown> => !!value && typeof value === "object");
       const current = settled[settled.length - 1] as unknown as { skippedUnchanged: number };
       expect(current.skippedUnchanged).toBeGreaterThanOrEqual(1);
-    });
+    }, { timeout: 4000 });
     expect(typeof (latest as unknown as { origin: unknown }).origin).toBe("string");
     expect((latest as unknown as { origin: string }).origin).not.toContain("/");
     expect(JSON.stringify(snapshots)).not.toContain("You are an idiot");
@@ -2440,21 +2444,35 @@ describe("verdict control when the storage write fails", () => {
   });
 });
 
-describe("surface probe", () => {
-  const cases: Array<[string, string, string]> = [
-    ["feed-comment", '<div role="article" id="t"><div dir="auto">احا</div></div>', "t"],
-    ["reel-panel", '<div role="main"><div><div role="article" id="t"><div><div dir="auto">احا</div></div></div></div></div>', "t"],
-    ["dialog-comment", '<div role="dialog"><div role="article" id="t"><div dir="auto">احا</div></div></div>', "t"],
-    ["testid-comment", '<div data-testid="comment" id="t"><div dir="auto">احا</div></div>', "t"],
-    ["no-unit-ancestor", '<div role="main"><div><div dir="auto" id="t">احا</div></div></div>', "t"],
-    ["inside-role-button", '<div role="article" id="t"><div role="button"><div dir="auto">احا</div></div></div>', "t"]
+// What discovery provably covers today, asserted rather than logged. The
+// shapes are structural (article/comment units wherever they appear), not
+// per-surface selectors. "no-unit-ancestor" asserts the known gap: bare
+// div[dir="auto"] text with no unit ancestor - the guessed shape of overlay
+// reel comments, stories, search snippets, notifications and Messenger
+// bubbles - is not discovered. That gap stays until a live DOM capture
+// proves each surface's real shape (docs/MANUAL_TEST.md); widening selectors
+// on the guess could hide interface chrome.
+describe("surface coverage (proven shapes)", () => {
+  const cases: Array<[string, string, string, boolean]> = [
+    ["feed-comment", '<div role="article" id="t"><div dir="auto">احا</div></div>', "t", true],
+    ["reel-panel", '<div role="main"><div><div role="article" id="t"><div><div dir="auto">احا</div></div></div></div></div>', "t", true],
+    ["dialog-comment", '<div role="dialog"><div role="article" id="t"><div dir="auto">احا</div></div></div>', "t", true],
+    ["testid-comment", '<div data-testid="comment" id="t"><div dir="auto">احا</div></div>', "t", true],
+    ["no-unit-ancestor", '<div role="main"><div><div dir="auto" id="t">احا</div></div></div>', "t", false],
+    ["inside-role-button", '<div role="article" id="t"><div role="button"><div dir="auto">احا</div></div></div>', "t", true]
   ];
-  it.each(cases)("surface %s", async (_name, html, id) => {
+  it.each(cases)("surface %s", async (_name, html, id, expectedHidden) => {
     document.body.innerHTML = html;
     await loadContentModule();
-    await settle(400);
     const el = byId(id);
-    console.log("SURFACE " + JSON.stringify({ name: _name, hidden: el.classList.contains("tathabbut-hidden") }));
+    if (expectedHidden) {
+      await vi.waitFor(() => expect(isHidden(el)).toBe(true));
+      expect(revealButtons(el)).toBe(1);
+    } else {
+      await settle(400);
+      expect(isHidden(el)).toBe(false);
+      expect(revealButtons(el)).toBe(0);
+    }
   });
 });
 
@@ -2587,7 +2605,7 @@ describe("mobile duplicate render claims", () => {
 });
 
 describe("content lifecycle hardening", () => {
-  it("drops stale re-hide controls on a live settings reload and rebuilds labels", async () => {
+  it("keeps a manual reveal across a language-only reload and re-labels its control", async () => {
     document.body.innerHTML =
       '<div id="feed"><div role="article" id="lifecycle-reload-post">You are an idiot</div></div>';
     await loadContentModule();
@@ -2602,22 +2620,21 @@ describe("content lifecycle hardening", () => {
     storedSettings = { ...DEFAULT_SETTINGS, language: "en" };
     fireStorageChange();
 
+    // Language is not a filtering setting: the reader's reveal stands, the
+    // post is not re-hidden, and the re-hide control is re-labelled in place.
     await vi.waitFor(() => expect(
-      (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement | null)?.textContent
-    ).toBe("Reveal content"));
-    expect(isHidden(post)).toBe(true);
-    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(0);
-
-    (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
-    await settle();
+      document.querySelector(".tathabbut-rehide")?.textContent
+    ).toBe("Hide again"));
+    expect(isHidden(post)).toBe(false);
     const rehideButtons = document.querySelectorAll<HTMLButtonElement>(".tathabbut-rehide");
     expect(rehideButtons).toHaveLength(1);
-    expect(rehideButtons[0].textContent).toBe("Hide again");
     expect(rehideButtons[0].getAttribute("aria-label")).toBe("Hide again");
 
     rehideButtons[0].click();
     await vi.waitFor(() => expect(isHidden(post)).toBe(true));
     expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(0);
+    expect((post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).textContent)
+      .toBe("Reveal content");
   });
 
   it("re-hides new harmful text and removes the old re-hide control", async () => {
@@ -3057,5 +3074,322 @@ describe("custom muted keywords (local-only)", () => {
     // reason. Both stay reversible.
     expect(revealButtons(byId("rule-and-keyword"))).toBe(1);
     expect(revealButtons(byId("keyword-only"))).toBe(1);
+  });
+});
+
+describe("settings load gate and non-filtering changes", () => {
+  function latestStatus(): Record<string, unknown> | undefined {
+    return localSets
+      .map((items) => items[STATUS_KEY])
+      .filter((value): value is Record<string, unknown> => !!value && typeof value === "object")
+      .pop();
+  }
+
+  function syncGetMock(): ReturnType<typeof vi.fn> {
+    return (globalThis as unknown as {
+      chrome: { storage: { sync: { get: ReturnType<typeof vi.fn> } } };
+    }).chrome.storage.sync.get;
+  }
+
+  it("classifies nothing against defaults before the first settings read settles", async () => {
+    let release!: (value: unknown) => void;
+    syncGetMock().mockImplementationOnce(
+      () => new Promise((resolve) => { release = resolve; })
+    );
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="gate-post">You are an idiot</div></div>';
+    await loadContentModule();
+    const feed = byId("feed");
+    const late = document.createElement("div");
+    late.setAttribute("role", "article");
+    late.id = "gate-late";
+    late.textContent = "You are a loser";
+    feed.appendChild(late);
+    await settle(250);
+    // The reader disabled filtering; defaults must not hide anything first.
+    expect(isHidden(byId("gate-post"))).toBe(false);
+    expect(isHidden(late)).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-reveal")).toHaveLength(0);
+
+    release({ [SETTINGS_KEY]: { ...DEFAULT_SETTINGS, enabled: false } });
+    await settle(250);
+    expect(isHidden(byId("gate-post"))).toBe(false);
+    expect(isHidden(late)).toBe(false);
+
+    storedSettings = { ...DEFAULT_SETTINGS, enabled: true };
+    fireStorageChange();
+    await vi.waitFor(() => expect(isHidden(byId("gate-post"))).toBe(true));
+    await vi.waitFor(() => expect(isHidden(late)).toBe(true));
+  });
+
+  it("hides after the gate opens when filtering is enabled", async () => {
+    let release!: (value: unknown) => void;
+    syncGetMock().mockImplementationOnce(
+      () => new Promise((resolve) => { release = resolve; })
+    );
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="gate-on">You are an idiot</div></div>';
+    await loadContentModule();
+    await settle(200);
+    expect(isHidden(byId("gate-on"))).toBe(false);
+    release({ [SETTINGS_KEY]: { ...DEFAULT_SETTINGS } });
+    await vi.waitFor(() => expect(isHidden(byId("gate-on"))).toBe(true));
+  });
+
+  it("keeps a manual reveal across debug and second-axis toggles", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="keep-reveal">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("keep-reveal");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(isHidden(post)).toBe(false);
+
+    storedDebug = true;
+    fireStorageChange("local", { [DEBUG_FLAG_KEY]: { oldValue: false, newValue: true } });
+    await settle(250);
+    expect(isHidden(post)).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(1);
+
+    storedSettings = { ...DEFAULT_SETTINGS, axisEnabled: false, ajrContributeViews: true };
+    fireStorageChange();
+    await settle(250);
+    expect(isHidden(post)).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(1);
+  });
+
+  it("re-labels hidden controls on a language change without re-hiding a reveal", async () => {
+    document.body.innerHTML =
+      '<div id="feed">' +
+      '<div role="article" id="lang-hidden">You are an idiot</div>' +
+      '<div role="article" id="lang-revealed">You are a loser</div>' +
+      "</div>";
+    await loadContentModule();
+    const hidden = byId("lang-hidden");
+    const revealed = byId("lang-revealed");
+    await vi.waitFor(() => expect(isHidden(hidden)).toBe(true));
+    await vi.waitFor(() => expect(isHidden(revealed)).toBe(true));
+    (revealed.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(isHidden(revealed)).toBe(false);
+
+    storedSettings = { ...DEFAULT_SETTINGS, language: "en" };
+    fireStorageChange();
+    await vi.waitFor(() => expect(
+      (hidden.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).textContent
+    ).toBe("Reveal content"));
+    expect(isHidden(hidden)).toBe(true);
+    expect(hidden.querySelector(".tathabbut-feedback-prompt")?.textContent)
+      .toBe("Was hiding this right?");
+    expect(isHidden(revealed)).toBe(false);
+    expect(document.querySelector(".tathabbut-rehide")?.textContent).toBe("Hide again");
+  });
+
+  it("settingsOk recovers after a later successful read", async () => {
+    syncGetMock().mockImplementationOnce(async () => {
+      throw new Error("storage unavailable");
+    });
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="ok-recover">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("ok-recover");
+    // Failed first read: defaults apply and the failure is reported.
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    await vi.waitFor(() => expect(latestStatus()?.settingsOk).toBe(false));
+
+    storedSettings = { ...DEFAULT_SETTINGS };
+    fireStorageChange();
+    await vi.waitFor(() => expect(latestStatus()?.settingsOk).toBe(true));
+    expect(isHidden(post)).toBe(true);
+  });
+
+  it("a failed reload keeps previous settings and the manual reveal", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="ok-keep">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("ok-keep");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+    (post.querySelector(":scope > .tathabbut-reveal") as HTMLButtonElement).click();
+    expect(isHidden(post)).toBe(false);
+
+    syncGetMock().mockImplementationOnce(async () => {
+      throw new Error("storage unavailable");
+    });
+    fireStorageChange();
+    await vi.waitFor(() => expect(latestStatus()?.settingsOk).toBe(false));
+    await settle(200);
+    expect(isHidden(post)).toBe(false);
+    expect(document.querySelectorAll(".tathabbut-rehide")).toHaveLength(1);
+
+    storedSettings = { ...DEFAULT_SETTINGS };
+    fireStorageChange();
+    await vi.waitFor(() => expect(latestStatus()?.settingsOk).toBe(true));
+    expect(isHidden(post)).toBe(false);
+  });
+
+  it("writes the last throttled counter batch with a trailing timer", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="trail-hidden">You are an idiot</div></div>';
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("trail-hidden"))).toBe(true));
+    // A clean item right after the forced hide write lands inside the 1s
+    // status throttle; its counters must still be written once the interval
+    // expires, with no further page activity.
+    const clean = document.createElement("div");
+    clean.setAttribute("role", "article");
+    clean.id = "trail-clean";
+    clean.textContent = "I love sunny days and long walks.";
+    byId("feed").appendChild(clean);
+    await vi.waitFor(
+      () => expect(Number(latestStatus()?.classified ?? 0)).toBeGreaterThanOrEqual(2),
+      { timeout: 4000 }
+    );
+    expect(isHidden(clean)).toBe(false);
+  });
+});
+
+describe("DOM extraction and attribute observation", () => {
+  it("ignores invisible descendants when extracting text", async () => {
+    document.body.innerHTML =
+      '<div id="feed">' +
+      '<div role="article" id="inv-aria">I love sunny days.<span aria-hidden="true">You are an idiot</span></div>' +
+      '<div role="article" id="inv-hidden">I love sunny days.<span hidden>You are an idiot</span></div>' +
+      '<div role="article" id="inv-display">I love sunny days.<span style="display:none">You are an idiot</span></div>' +
+      '<div role="article" id="inv-visibility">I love sunny days.<span style="visibility:hidden">You are an idiot</span></div>' +
+      '<div role="article" id="vis-harmful">You are an idiot<span aria-hidden="true">I love sunny days.</span></div>' +
+      "</div>";
+    const mod = await loadContentModule();
+    expect(mod.readText(byId("inv-aria"))).toBe("I love sunny days.");
+    expect(mod.readText(byId("inv-display"))).toBe("I love sunny days.");
+    await vi.waitFor(() => expect(isHidden(byId("vis-harmful"))).toBe(true));
+    await settle(250);
+    for (const id of ["inv-aria", "inv-hidden", "inv-display", "inv-visibility"]) {
+      expect(isHidden(byId(id))).toBe(false);
+      expect(revealButtons(byId(id))).toBe(0);
+    }
+  });
+
+  it("suppresses standalone text inside menu, listbox, tablist and toolbar chrome", async () => {
+    document.body.innerHTML =
+      '<div id="feed">' +
+      '<div role="menu"><p id="ui-menu">You are an idiot</p></div>' +
+      '<div role="listbox"><p id="ui-listbox">You are an idiot</p></div>' +
+      '<div role="tablist"><p id="ui-tablist">You are an idiot</p></div>' +
+      '<div role="toolbar"><li id="ui-toolbar">You are an idiot</li></div>' +
+      '<p id="ui-outside">You are an idiot</p>' +
+      "</div>";
+    await loadContentModule();
+    await vi.waitFor(() => expect(isHidden(byId("ui-outside"))).toBe(true));
+    await settle(250);
+    for (const id of ["ui-menu", "ui-listbox", "ui-tablist", "ui-toolbar"]) {
+      expect(isHidden(byId(id))).toBe(false);
+      expect(revealButtons(byId(id))).toBe(0);
+    }
+  });
+
+  it("reveals and re-hides when aria-hidden toggles on the unit", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="attr-aria">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("attr-aria");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+
+    post.setAttribute("aria-hidden", "true");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(false));
+    expect(revealButtons(post)).toBe(0);
+
+    post.removeAttribute("aria-hidden");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+  });
+
+  it("reveals a hidden unit when an ancestor gains the hidden attribute", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div id="attr-wrap"><div role="article" id="attr-ancestor">You are an idiot</div></div></div>';
+    await loadContentModule();
+    const post = byId("attr-ancestor");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+
+    byId("attr-wrap").setAttribute("hidden", "");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(false));
+
+    byId("attr-wrap").removeAttribute("hidden");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+  });
+
+  it("discovers a unit when aria-hidden is lifted from its ancestor", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div id="attr-lift" aria-hidden="true">' +
+      '<div role="article" id="attr-lifted">You are an idiot</div></div></div>';
+    await loadContentModule();
+    await settle(300);
+    expect(isHidden(byId("attr-lifted"))).toBe(false);
+
+    byId("attr-lift").removeAttribute("aria-hidden");
+    await vi.waitFor(() => expect(isHidden(byId("attr-lifted"))).toBe(true));
+  });
+
+  it("follows role changes: article appears, then stops being a unit", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div id="attr-role">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("attr-role");
+    await settle(300);
+    expect(isHidden(post)).toBe(false);
+
+    post.setAttribute("role", "article");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+
+    post.removeAttribute("role");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(false));
+    expect(revealButtons(post)).toBe(0);
+  });
+
+  it("reveals a unit that becomes a composer and re-hides when it stops", async () => {
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="attr-editable">You are an idiot</div></div>';
+    await loadContentModule();
+    const post = byId("attr-editable");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+
+    post.setAttribute("contenteditable", "true");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(false));
+    expect(revealButtons(post)).toBe(0);
+
+    post.setAttribute("contenteditable", "false");
+    await vi.waitFor(() => expect(isHidden(post)).toBe(true));
+  });
+
+  it("coalesces a burst of insertions into one pass and still hides every unit", async () => {
+    document.body.innerHTML = '<div id="feed"></div>';
+    await loadContentModule();
+    await settle(100);
+    const feed = byId("feed");
+    const items: HTMLElement[] = [];
+    for (let i = 0; i < 20; i += 1) {
+      const el = document.createElement("div");
+      el.setAttribute("role", "article");
+      el.textContent = "You are an idiot number " + i;
+      feed.appendChild(el);
+      items.push(el);
+    }
+    await vi.waitFor(() => expect(items.every((item) => isHidden(item))).toBe(true));
+    expect(document.querySelectorAll(".tathabbut-reveal")).toHaveLength(20);
+  });
+
+  it("dispose cancels a coalesced mutation pass before it runs", async () => {
+    document.body.innerHTML = '<div id="feed"></div>';
+    await loadContentModule();
+    await settle(100);
+    const el = document.createElement("div");
+    el.setAttribute("role", "article");
+    el.textContent = "You are an idiot";
+    byId("feed").appendChild(el);
+    // Let the observer deliver and schedule the coalesced pass, then tear
+    // down before its timer fires.
+    await Promise.resolve();
+    await Promise.resolve();
+    disposeActiveContent();
+    await settle(250);
+    expect(isHidden(el)).toBe(false);
+    expect(revealButtons(el)).toBe(0);
   });
 });

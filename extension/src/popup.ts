@@ -18,6 +18,22 @@ const byId = <T extends HTMLElement>(id: string): T => {
 let lang: Language = "ar";
 let strings: LocaleStrings = t(lang);
 
+// Until the stored settings have actually been read, the form shows blank
+// defaults that do not reflect storage. Saving from that state - a slow read,
+// or a failed one - would overwrite the real settings and wipe the custom
+// keyword list, so every write that carries form state stays disabled and
+// guarded until a load succeeds.
+let settingsLoaded = false;
+// The stored threshold exactly as read, and the sensitivity percent it was
+// displayed as. The percent is a rounded view (one slider step is 0.006 of
+// threshold, storage keeps cents), so converting an untouched slider back
+// would drift the displayed percent and silently clip a stored threshold
+// outside the slider's range (for example 0.60 set from Android). An
+// untouched slider therefore saves the original value verbatim.
+let loadedThreshold: number | undefined;
+let loadedSensitivity: number | undefined;
+let thresholdTouched = false;
+
 function applyDocumentLanguage(): void {
   document.documentElement.lang = strings.htmlLang;
   document.documentElement.dir = strings.dir;
@@ -192,8 +208,8 @@ function reflectCustomTermCount(): void {
     ? strings.customTermEmpty
     : (atLimit ? strings.customTermLimit : "");
   customTermEmpty.hidden = customTermEmpty.textContent === "";
-  customTermAdd.disabled = atLimit;
-  customTermInput.disabled = atLimit;
+  customTermAdd.disabled = atLimit || !settingsLoaded;
+  customTermInput.disabled = atLimit || !settingsLoaded;
 }
 
 function renderCustomTerms(): void {
@@ -225,6 +241,9 @@ function renderCustomTerms(): void {
 // Persist the list by merging it into the stored settings. Reading storage
 // first matters: the popup must not overwrite preferences it did not edit.
 async function storeCustomTerms(next: readonly string[]): Promise<boolean> {
+  // The in-memory list is only trustworthy after a successful load; writing
+  // it over storage before then could erase keywords never shown here.
+  if (!settingsLoaded) return false;
   try {
     const stored = await chrome.storage.sync.get("tathabbutSettings");
     const saved = settingsFromStored(stored.tathabbutSettings);
@@ -245,6 +264,10 @@ async function storeCustomTerms(next: readonly string[]): Promise<boolean> {
 }
 
 async function addCustomTerm(): Promise<void> {
+  if (!settingsLoaded) {
+    status.textContent = strings.statusLoadFailed;
+    return;
+  }
   const term = normalizeCustomTerm(customTermInput.value);
   if (term === null) {
     status.textContent = strings.customTermTooShort;
@@ -300,7 +323,10 @@ function thresholdToSensitivity(thresholdValue: number): number {
 function reflectThreshold(): void {
   thresholdValue.textContent = threshold.value + "%";
 }
-threshold.addEventListener("input", reflectThreshold);
+threshold.addEventListener("input", () => {
+  thresholdTouched = true;
+  reflectThreshold();
+});
 
 async function readStatus(): Promise<{ snapshot?: ContentStatus; storageError: boolean }> {
   try {
@@ -388,30 +414,55 @@ async function load(): Promise<void> {
     ajrContributeViews.checked = Boolean(value.ajrContributeViews);
     axisEnabled.checked = value.axisEnabled !== false;
     hideNoise.checked = value.hideNoise !== false;
-    threshold.value = String(thresholdToSensitivity(value.threshold));
+    loadedThreshold = value.threshold;
+    loadedSensitivity = thresholdToSensitivity(value.threshold);
+    thresholdTouched = false;
+    threshold.value = String(loadedSensitivity);
     customTerms = [...normalizeCustomBlockedTerms(value.customBlockedTerms)];
-    renderCustomTerms();
     languageSelect.value = lang;
     document.querySelectorAll<HTMLInputElement>('input[name="category"]').forEach((input) => {
       input.checked = value.enabledCategories.includes(input.value as Category);
     });
     reflectThreshold();
+    // The form now reflects storage, so writes may carry its state. This is
+    // set before the legacy cleanup below: a cleanup failure must not lock
+    // the popup out of settings it already read successfully.
+    settingsLoaded = true;
+    byId<HTMLButtonElement>("save").disabled = false;
+    renderCustomTerms();
     if (hadLegacyApiUrl) {
-      await chrome.storage.sync.set({
-        tathabbutSettings: { ...value, enabledCategories: [...value.enabledCategories] }
-      });
-      status.textContent = await removeLegacyApiPermission(stored.tathabbutSettings.apiUrl)
-        ? strings.statusLegacyApiRemoved : strings.statusLegacyApiPermissionNotRemoved;
+      try {
+        await chrome.storage.sync.set({
+          tathabbutSettings: { ...value, enabledCategories: [...value.enabledCategories] }
+        });
+        status.textContent = await removeLegacyApiPermission(stored.tathabbutSettings.apiUrl)
+          ? strings.statusLegacyApiRemoved : strings.statusLegacyApiPermissionNotRemoved;
+      } catch {
+        status.textContent = strings.statusSaveFailed;
+      }
     }
   } catch {
+    // settingsLoaded stays false: save and keyword writes remain disabled
+    // rather than overwriting stored settings with the blank form.
     status.textContent = strings.statusLoadFailed;
   }
   await loadDiagnostics();
 }
 
 byId<HTMLButtonElement>("save").addEventListener("click", async () => {
+  if (!settingsLoaded) {
+    status.textContent = strings.statusLoadFailed;
+    return;
+  }
   try {
     const stored = settingsFromStored((await chrome.storage.sync.get("tathabbutSettings")).tathabbutSettings);
+    // Untouched slider (never touched, or dragged back to the displayed
+    // percent): keep the stored threshold verbatim, so rounding cannot
+    // drift it and an out-of-slider-range value is never silently clipped.
+    // The final percent comparison is the deciding signal; thresholdTouched
+    // records the interaction itself.
+    const untouched = !thresholdTouched && Number(threshold.value) === loadedSensitivity;
+    const sliderMoved = !untouched && Number(threshold.value) !== loadedSensitivity;
     const value: UserSettings = {
       enabled: enabled.checked,
       replaceWithAjr: replaceWithAjr.checked,
@@ -419,11 +470,16 @@ byId<HTMLButtonElement>("save").addEventListener("click", async () => {
       axisEnabled: axisEnabled.checked,
       hideNoise: hideNoise.checked,
       enabledCategories: selectedCategories(stored),
-      threshold: sensitivityToThreshold(Number(threshold.value)),
+      threshold: sliderMoved || loadedThreshold === undefined
+        ? sensitivityToThreshold(Number(threshold.value))
+        : loadedThreshold,
       language: pickLanguage(languageSelect.value),
       customBlockedTerms: [...customTerms]
     };
     await chrome.storage.sync.set({ tathabbutSettings: value });
+    loadedThreshold = value.threshold;
+    loadedSensitivity = Number(threshold.value);
+    thresholdTouched = false;
     status.textContent = strings.statusSavedLocal;
   } catch {
     status.textContent = strings.statusSaveFailed;

@@ -36,6 +36,9 @@ for (const entry of fs.readdirSync(srcDir)) {
 const policyPath = path.join(work, 'policy.ts');
 let policy = fs.readFileSync(policyPath, 'utf8');
 policy = policy.replace(/from "\.\/([a-z0-9-]+)"/g, 'from "./$1.ts"');
+// The guard constants (HATE_GROUP_RULE_IDS, COUNTERSPEECH_OR_ATTRIBUTION_CUE,
+// AR_CONGRATULATION, MOCKERY_KHA_RULE_ID, MOCKERY_KHA_RUN) are exported from
+// policy.ts itself, so only the non-exported tables need adding here.
 policy += '\nexport { SPACED_LETTER_WORDS, CUE_CONNECTORS, patterns, CONTEXTUAL_RULE_IDS };\n';
 fs.writeFileSync(policyPath, policy);
 
@@ -70,6 +73,13 @@ function boundLookbehinds(source) {
   return out;
 }
 
+// Java spells an astral code point \x{1F600} where JavaScript writes \u{1F600}.
+// The guard patterns use astral ranges (emoji separators), so translate the
+// escape form; BMP \uXXXX escapes mean the same in both engines.
+function javaRegexSource(source) {
+  return boundLookbehinds(source).replace(/\\u\{([0-9a-fA-F]+)\}/g, '\\x{$1}');
+}
+
 const m = await import(policyPath);
 const CATS = m.CATEGORIES;
 const esc = (s) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
@@ -86,7 +96,7 @@ out.push('  public static final String[] CATEGORIES = {' + CATS.map((c) => '"' +
 out.push('  public static final String[][] PATTERN_SOURCE = {');
 for (const c of CATS) {
   out.push('    { // ' + c);
-  for (const p of m.patterns[c]) out.push('      "' + esc(boundLookbehinds(p.source)) + '",');
+  for (const p of m.patterns[c]) out.push('      "' + esc(javaRegexSource(p.source)) + '",');
   out.push('    },');
 }
 out.push('  };');
@@ -99,6 +109,19 @@ out.push('  };');
 out.push('  public static final String[] CONTEXTUAL_RULE_IDS = {' + [...m.CONTEXTUAL_RULE_IDS].map((s) => '"' + esc(s) + '"').join(', ') + '};');
 out.push('  public static final String[] SPACED_LETTER_WORDS = {' + m.SPACED_LETTER_WORDS.map((s) => '"' + esc(s) + '"').join(', ') + '};');
 out.push('  public static final String[] CUE_CONNECTORS = {' + m.CUE_CONNECTORS.map((s) => '"' + esc(s) + '"').join(', ') + '};');
+// Guard constants: logic that lives beside the patterns in policy.ts (the
+// lone-خ run check, the congratulation neutralization, the counterspeech
+// downgrade). Generating them is what stops the Android port from silently
+// lacking a guard the extension has, which is how a lone «خ» and «بهنيك»
+// used to hide on Android while staying visible in the extension.
+out.push('  public static final String[] HATE_GROUP_RULE_IDS = {' + [...m.HATE_GROUP_RULE_IDS].map((s) => '"' + esc(s) + '"').join(', ') + '};');
+out.push('  public static final String COUNTERSPEECH_CUE_SOURCE = "' + esc(javaRegexSource(m.COUNTERSPEECH_OR_ATTRIBUTION_CUE.source)) + '";');
+out.push('  public static final String COUNTERSPEECH_CUE_FLAGS = "' + m.COUNTERSPEECH_OR_ATTRIBUTION_CUE.flags + '";');
+out.push('  public static final String CONGRATULATION_SOURCE = "' + esc(javaRegexSource(m.AR_CONGRATULATION.source)) + '";');
+out.push('  public static final String CONGRATULATION_FLAGS = "' + m.AR_CONGRATULATION.flags + '";');
+out.push('  public static final String MOCKERY_KHA_RULE_ID = "' + esc(m.MOCKERY_KHA_RULE_ID) + '";');
+out.push('  public static final String MOCKERY_KHA_RUN_SOURCE = "' + esc(javaRegexSource(m.MOCKERY_KHA_RUN.source)) + '";');
+out.push('  public static final String MOCKERY_KHA_RUN_FLAGS = "' + m.MOCKERY_KHA_RUN.flags + '";');
 out.push('  public static final double DEFAULT_THRESHOLD = ' + m.DEFAULT_SETTINGS.threshold + ';');
 out.push('  public static final boolean DEFAULT_HIDE_NOISE = ' + m.DEFAULT_SETTINGS.hideNoise + ';');
 out.push('  public static final int MAX_TEXT_LENGTH = 4000;');
@@ -126,6 +149,29 @@ if (fs.existsSync(evalDir)) {
     try { walk(JSON.parse(fs.readFileSync(path.join(evalDir, f), 'utf8'))); } catch { /* not a corpus file */ }
   }
 }
+// The parity probes are the guard cases (lone خ, congratulation, counterspeech)
+// that used to live only in TypeScript tests, so the differential corpus never
+// contained them and DiffTest could not see the Android port missing the
+// guards. Unlike the eval files above, this file is required and must parse:
+// a missing or malformed probes file fails generation instead of silently
+// shrinking the corpus back to guard-free texts.
+const probesPath = path.join(evalDir, 'parity-probes.json');
+let probeCount = 0;
+try {
+  const probes = JSON.parse(fs.readFileSync(probesPath, 'utf8'));
+  const items = Array.isArray(probes) ? probes : probes.items;
+  if (!Array.isArray(items) || items.length === 0) throw new Error('no items array');
+  for (const item of items) {
+    if (!item || typeof item.text !== 'string' || item.text.length === 0) {
+      throw new Error('probe without a text: ' + JSON.stringify(item));
+    }
+    texts.add(item.text);
+    probeCount += 1;
+  }
+} catch (error) {
+  console.error('eval/parity-probes.json is required for the differential corpus: ' + error.message);
+  process.exit(2);
+}
 const rows = [];
 for (const t of texts) {
   const c = m.classifyLocally(t);
@@ -134,4 +180,5 @@ for (const t of texts) {
 }
 fs.writeFileSync(path.join('tools', 'corpus-expected.psv'), rows.join('\n') + '\n');
 console.log('wrote ' + target + ' (' + CATS.map((c) => c + '=' + m.patterns[c].length).join(' ') + ')');
-console.log('wrote tools/corpus-expected.psv (' + texts.size + ' texts)');
+console.log('wrote tools/corpus-expected.psv (' + texts.size + ' texts, including '
+  + probeCount + ' parity probes)');
