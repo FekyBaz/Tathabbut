@@ -35,6 +35,25 @@ const SUPPRESSED_CONTEXTS: ReadonlyArray<readonly [string, string]> = [
   ["hidden-attribute", "[hidden]"],
   ["aria-hidden", '[aria-hidden="true"]']
 ];
+// A composer is where the user types. What it holds is a draft, not a post, so
+// it is never classified, hidden, blurred, marked or replaced - not while it has
+// focus, not after it loses it, and not through an ancestor that would take it
+// with it. This is a hard rule rather than a heuristic: the cost of getting it
+// wrong is the user's own words disappearing while they type them.
+const COMPOSER_SELECTOR =
+  'textarea, input:not([type="hidden"]):not([type="button"]):not([type="submit"]), [contenteditable], [role="textbox"], [role="combobox"]';
+
+function isComposer(element: Element): boolean {
+  return element.matches(COMPOSER_SELECTOR) || element.closest(COMPOSER_SELECTOR) !== null;
+}
+
+// True when hiding this element would hide a composer: either the element is
+// one, sits inside one, or contains one. The last case is what hid a draft
+// before: the block was picked as the hide target and the composer went with it.
+function wouldHideComposer(element: Element): boolean {
+  return isComposer(element) || element.querySelector(COMPOSER_SELECTOR) !== null;
+}
+
 const HIDDEN_CLASS = "tathabbut-hidden";
 // A second, aria-hidden render of text that is already hidden through its
 // visible twin. Collapsed without controls; see hideSameTextCopies().
@@ -397,7 +416,8 @@ export function readText(element: Element, isolateNestedText = false): string {
   // Cloning also ensures extraction never mutates the live page DOM.
   const clone = element.cloneNode(true) as Element;
   clone.querySelectorAll(
-    ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR + ", .tathabbut-reveal, .tathabbut-notice, .tathabbut-feedback"
+    ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR + ", " + COMPOSER_SELECTOR +
+      ", .tathabbut-reveal, .tathabbut-notice, .tathabbut-feedback"
   )
     .forEach((nestedUnit) => nestedUnit.remove());
   if (isolateNestedText) {
@@ -1003,9 +1023,19 @@ function narrowTarget(element: Element): Element {
       child instanceof HTMLElement &&
       CONTAINER_TAGS.has(child.tagName.toLowerCase()) &&
       !child.matches(".tathabbut-reveal, .tathabbut-notice, .tathabbut-feedback, .tathabbut-hidden-text") &&
-      !child.matches(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR)
+      !child.matches(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR) &&
+      !wouldHideComposer(child)
   );
-  if (kids.length < 2) return element;
+  if (kids.length < 2) {
+    // A block that carries a composer cannot be the target itself: hiding it
+    // would take the user's draft with it. Hide the one matching child instead.
+    if (wouldHideComposer(element) && kids.length === 1) {
+      const only = kids[0];
+      const text = textForUnit(only);
+      if (text !== "" && shouldHide(locallyWithCustomTerms(text), settings)) return only;
+    }
+    return element;
+  }
   const matching = kids.filter((child) => {
     const text = textForUnit(child);
     return text !== "" && shouldHide(locallyWithCustomTerms(text), settings);
@@ -1159,6 +1189,14 @@ export function applyResult(element: Element, result: Classification, candidateI
   // Nested comment/article units manage themselves and are never absorbed.
       // Local results without a rule explanation cannot be treated as evidence.
   const target = narrowTarget(element);
+  // The composer is never a hide target, whatever the decision says.
+  if (wouldHideComposer(target)) {
+    stats.lastReason = "composer";
+    void persistStatus(false);
+    debugLog("decision", { decision: "shown", reason: "composer", candidateId, via, kind });
+    reportProgress();
+    return;
+  }
   const manualReveal = manualReveals.get(target);
   if (manualReveal !== undefined) {
     const currentTargetFingerprint = fingerprintText(textForUnit(target));
