@@ -491,8 +491,10 @@ const patterns: Record<Category, RegExp[]> = {
     // V17: an accusation of lying or theft aimed at a person by pronoun. The
     // pronoun is the target, exactly as in the V8 third-person rules; the
     // words on their own («كذاب» in a headline, «حرامي» in a story) stay
-    // allowed. Measured cost: 1 false positive in 70,633 Tatoeba sentences
-    // («إنت حرامي يا توم»), 2 real catches in the labelled Egyptian corpus.
+    // allowed. Measured cost: no new hides in 70,633 Tatoeba sentences (the
+    // one apparent hit, «إنت حرامي يا توم», already hid under the
+    // second-person insult rule); across 79,066 measured sentences exactly
+    // one decision changes, a labelled Egyptian corpus row this rule catches.
     /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|غير)\s+)(?:انت|انتي|انتوا|انتم|هو|هي|ده|دا|دي)\s+(?:كذاب|كذبه|كذابة|حرامي|حراميه|حرامية)(?!\p{L})/u
   ],
   hate: [
@@ -697,8 +699,12 @@ export function classifyLocally(text: string): Classification {
       // run of three or more identical letters to one. That made a lone letter -
       // or a letter followed by a full stop, which is what a comment looks like
       // mid-sentence while it is being typed - hide the whole comment. The run
-      // is the evidence, and it only exists before normalization.
-      if (ruleId === "harassment.ar-eg-mockery-kha-run" && !/خ{2,}/u.test(text)) continue;
+      // is the evidence, and it only exists before normalization. Separators
+      // between the letters («خ خ خ», «خ.خ.خ», «خـخ») are the same run, so the
+      // guard counts those too; each خ must stand alone, so a lone letter
+      // next to a word that merely starts with خ («خ. خالد») is not a run.
+      if (ruleId === "harassment.ar-eg-mockery-kha-run" &&
+          !/(?<!\p{L})(?:خ{2,}|خ(?:[.\-ـ\s]+خ+)+)(?!\p{L})/u.test(text)) continue;
       const hasExplicitArabicAddressee = category === "harassment" && ruleId === "harassment.ambiguous-mockery" &&
         /(?<!\p{L})(?:انت|انتي|انتوا|انتم)\s+/u.test(matchText);
       const hasPrizeAndPrivateSolicitation = category === "spam" && ruleId === "spam.generic-promotion" &&

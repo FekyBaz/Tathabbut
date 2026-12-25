@@ -92,6 +92,21 @@ describe("the composer is never filtered", () => {
     expect(ta.getAttribute("data-tathabbut-hidden")).toBeNull();
   });
 
+  it("does not treat contenteditable=false as a composer", async () => {
+    // Lexical/Facebook mark non-editable islands inside an editor with
+    // contenteditable="false". That is rendered content, not a draft: an
+    // abusive post body carrying it must still be filtered, while the real
+    // composer beside it stays untouched.
+    document.body.innerHTML =
+      '<div id="feed"><div role="article" id="mixed"><div class="post-body" contenteditable="false">You are an idiot</div>' +
+      '<div id="composer" contenteditable="true">انت كسم</div></div></div>';
+    await loadContent();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    composerUntouched(document.getElementById("composer")!);
+    expect(hidden(document.querySelector("#mixed .post-body"))).toBe(true);
+    expect(hidden(document.getElementById("mixed"))).toBe(false);
+  });
+
   it("leaves a role=textbox draft alone", async () => {
     document.body.innerHTML =
       '<div id="feed"><div role="textbox" id="box"><span>انت كسم</span></div></div>';
