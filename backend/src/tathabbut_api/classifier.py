@@ -146,9 +146,183 @@ def _normalize_for_rules(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# --- classificationText: the extension's quote/reporting protection --------
+#
+# Ported from classificationText in extension/src/policy.ts (the Android port
+# in Classifier.java is the same algorithm). Without it this API flagged the
+# complaint about an insult exactly like the insult: «قال لي انت غبي» and a
+# quoted «انت غبي» both matched the harassment patterns. The excision is
+# span-bounded on purpose - a reporting cue governs only the predicate it
+# introduces (measured with this module's own patterns, capped at 40 chars),
+# so a cue prefix cannot launder an authored attack later in the sentence.
+# The one piece not ported is the body-threat joke report: this starter
+# lexicon has no body-part injury pattern for it to protect, so it would be
+# dead code here; add it with that pattern if the lexicon grows one.
+
+_REPORTING_CUE = re.compile(
+    r"\b(?:he|she|they|someone|somebody|people|everyone|my\s+\w+)\s+"
+    r"(?:said|says|told|tells|called|calls|wrote|writes|posted|posts|texted|texts"
+    r"|asked|asks|yelled|yells|screamed|screams|quoted|quotes)\b"
+    r"|\b(?:post|comment|article|message|text|quote)\s+"
+    r"(?:says|said|reads|read|contains|contained|uses|used)\b"
+    r"|\b(?:said|says|told|tells|called|calls|wrote|writes|posted|posts|texted|texts"
+    r"|quoted|quotes)\s+(?:me|him|her|them|us)\b"
+    + "|"
+    + WORD_START
+    + r"(?:نقل\s+عنه\s+قوله|نقلت\s+عنه\s+قولها|قال\s+لي|قالت\s+لي|قال|قالت|كتب|كتبت|يقال)"
+    + WORD_END
+    + "|"
+    + WORD_START
+    + r"(?:ال)?(?:تعليق|منشور|مقال|كلمة)\s+(?:بيقول|يقول|تقول|مكتوب(?:\s+فيه)?|فيه)"
+    + WORD_END
+    + r"|\b(?:howa|heya|homma)\s+(?:2al|2alet|katab|katbet)\b"
+    + r"|\b(?:he|she|they)\s+(?:thinks?|believes?|claims?)\b",
+    re.IGNORECASE,
+)
+
+_QUOTE_META_CUE = re.compile(
+    r"\b(?:word|term|phrase|slur|insult|quote|quoted|example|discussion|article|comment|post"
+    r"|message|text|language|said|says|told|tells|called|calls|wrote|writes|posted|posts"
+    r"|reported|removed|deleted|moderated|unacceptable|offensive|abusive)\b"
+    + "|"
+    + WORD_START
+    + r"(?:قال|قالت|كتب|كلمة|شتيمة|اهانة|مقال|منشور|تعليق|لغة|حذف|ازال|اتحذف|اتحذفت"
+    r"|اتحذفوا|اتشال|اتشالت|اتمسح|اتمسحت)"
+    + WORD_END,
+    re.IGNORECASE,
+)
+
+_EXPLICIT_ABUSE_DISCUSSION = re.compile(
+    r"\b(?:the\s+)?(?:word|term|phrase|slur|insult|example)\b[^.!?؟]{0,120}"
+    r"\b(?:is|was|means|refers\s+to|can\s+be|counts\s+as)\b[^.!?؟]{0,80}"
+    r"\b(?:insult|insulting|slur|abuse|offensive|abusive|harmful)\b",
+    re.IGNORECASE,
+)
+
+_PROHIBITED_REPORTED = re.compile(
+    WORD_START
+    + r"(?:عمرك\s+ما\s+(?:قلت|قولت)|متقولش(?:\s+لحد)?|ما\s+تقولش(?:\s+لحد)?"
+    r"|ماينفعش\s+تقول(?:\s+لحد)?|لا\s+تقول(?:\s+لحد)?)\s+[^.!?\n،,]{1,60}"
+    + WORD_END
+)
+
+_MOVIE_QUOTE = re.compile(
+    r"(?:فكرني\s+ب[^()]{0,60}|زي\s+فيلم[^()]{0,60}|في\s+مسلسل[^()]{0,60}"
+    r"|في\s+الاسطور[هة][^()]{0,40})\([^)]*\)"
+)
+
+_PAREN_SAID = re.compile(r"\(\s*(?:قولتلك|قلتلك|قالي)\b[^)]*\)")
+
+_QUOTED_SEGMENT = re.compile(r"""["“”«»][^"“”«»]*["“”«»]|'[^']*'""")
+_QUOTE_CHARS = re.compile(r'["“”«»]')
+_TERMINAL_QUOTE_TAIL = re.compile(r"""[.!?؟]\s*['"“”«»]\s*$""")
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?؟\n])")
+_FIRST_PERSON_LEAD = re.compile(r"(?:^|\bthen\s+)i\s*$|(?:^|\s)(?:انا|احنا)\s*$", re.IGNORECASE)
+
+# Words that can sit between a reporting cue and the predicate it governs.
+_CUE_CONNECTORS = tuple(
+    sorted(
+        (
+            "لها", "لهم", "ليهم", "ليه", "ليا", "لنا", "لهن", "هن", "كم", "كن", "نا", "يه", "حد",
+            "له", "لك", "لي", "عنه", "عنها", "عليه", "عليها", "بيه", "بها", "منه", "منها",
+            "انه", "انها", "انهم", "انهو", "انك", "اني", "انا", "ان", "كده", "that", "saying",
+        ),
+        key=len,
+        reverse=True,
+    )
+)
+_CUE_CONNECTOR = re.compile(
+    r"^(?:[\s،,:]+|(?:" + "|".join(re.escape(word) for word in _CUE_CONNECTORS) + r")(?![^\W\d_]))"
+)
+_MAX_GOVERNED_SPAN = 40
+
+
+def _is_only_quoted_text(text: str) -> bool:
+    if not _QUOTED_SEGMENT.search(text):
+        return False
+    without_quotes = _QUOTED_SEGMENT.sub("", text)
+    return re.sub(r"[\s،,.!?؟\"'“”«»]", "", without_quotes) == ""
+
+
+def _skip_connectors(text: str) -> int:
+    index = 0
+    for _ in range(8):
+        skipped = _CUE_CONNECTOR.match(text[index:])
+        if not skipped or skipped.end() == 0:
+            break
+        index += skipped.end()
+    return index
+
+
+def _governed_span_length(rest: str) -> int:
+    """Length of the text a reporting cue governs, from the end of the cue.
+
+    The span is this module's own longest rule match starting there, so it is
+    exactly as wide as the abuse evidence and cannot drift from the lexicon.
+    """
+    start = _skip_connectors(rest)
+    governed = rest[start:]
+    if governed[:1] in "\"“”«»'":
+        quoted = _QUOTED_SEGMENT.match(governed)
+        return quoted.end() if quoted else len(governed)
+    longest = 0
+    for patterns in PATTERNS.values():
+        for pattern in patterns:
+            match = pattern.match(governed)
+            if match and match.end() > longest:
+                longest = match.end()
+    if longest == 0:
+        return 0
+    return start + min(longest, _MAX_GOVERNED_SPAN)
+
+
+def _cut_reported_spans(sentence: str) -> str:
+    matches = list(_REPORTING_CUE.finditer(sentence))
+    text = sentence
+    # Last to first, so an inner cue resolves before an outer one and the
+    # offsets collected above stay valid. Spans are blanked in place.
+    for match in reversed(matches):
+        # "I told him you're pathetic" is authored speech, not reporting.
+        if _FIRST_PERSON_LEAD.search(sentence[: match.start()]):
+            continue
+        cue_end = match.end()
+        length = _governed_span_length(sentence[cue_end:])
+        if length <= 0:
+            continue
+        text = text[:cue_end] + " " * length + text[cue_end + length :]
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _classification_text(normalized: str) -> str:
+    """The text the rules actually read, after quote/reporting excision."""
+    if _is_only_quoted_text(normalized):
+        return ""
+    text = _PROHIBITED_REPORTED.sub(" ", normalized)
+    text = _MOVIE_QUOTE.sub(" ", text)
+    text = _PAREN_SAID.sub(" ", text)
+    # Reported spans are cut before the quote handling below, because that
+    # block replaces quote characters with spaces and the quoted-span branch
+    # would then have nothing left to measure.
+    text = " ".join(_cut_reported_spans(sentence) for sentence in _SENTENCE_SPLIT.split(text))
+    if _QUOTE_META_CUE.search(text):
+        # Preserve a sentence boundary when a quoted segment ends with
+        # terminal punctuation, as in the extension.
+        text = _QUOTED_SEGMENT.sub(
+            lambda segment: " ." if _TERMINAL_QUOTE_TAIL.search(segment.group()) else " ",
+            text,
+        )
+    else:
+        # Quotes used for emphasis around a direct insult: You are a "moron".
+        text = _QUOTE_CHARS.sub(" ", text)
+    discussion = _EXPLICIT_ABUSE_DISCUSSION.search(text)
+    if discussion:
+        text = text[: discussion.start()] + " " + text[discussion.end() :]
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def classify(request: ClassifyRequest) -> ClassifyResponse:
     """Use conservative rules until an evaluated provider adapter is configured."""
-    text = _normalize_for_rules(request.text)
+    text = _classification_text(_normalize_for_rules(request.text))
     labels: list[LabelScore] = []
     for category in request.enabled_categories:
         if any(pattern.search(text) for pattern in PATTERNS[category]):

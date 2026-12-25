@@ -1,0 +1,215 @@
+{
+  "description": "Guard cases for the Android/extension differential corpus (android/tools/gen-rules.mjs). These texts exercise logic that lives beside the rule patterns in extension/src/policy.ts - the lone-خ run guard, the congratulation neutralization, the counterspeech downgrade, and the packages 1-2 classifier alignment (Egyptian reporting cues, prohibition frames, Arabic explanation spans, sentence-local quote meta cues, quote-only REVIEW, و/ف proclitics, invisible-character and Persian-letter normalization) - so a port that only copies the patterns disagrees here and DiffTest fails. expectedAction is the extension's current decision, asserted by extension/src/parity-probes.test.ts; the generated corpus carries the full decision (action, reason, categories, rule ids) for DiffTest.",
+  "items": [
+    {
+      "expectedAction": "ALLOW",
+      "id": "kha-lone",
+      "note": "A lone letter is not a mockery run.",
+      "text": "خ"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "kha-lone-stop",
+      "note": "A comment mid-typing: letter plus full stop.",
+      "text": "خ."
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "kha-lone-in-sentence",
+      "note": "A lone خ inside a longer comment must not hide the comment.",
+      "text": "الإجابة خ"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "kha-lone-before-name",
+      "note": "A lone letter before a word that starts with خ is not a run.",
+      "text": "خ، خالد جه"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "kha-run-plain",
+      "note": "The plain mockery run.",
+      "text": "خخخ"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "kha-run-arabic-comma",
+      "note": "Arabic commas between the letters are the same run.",
+      "text": "خ،خ،خ"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "kha-run-semicolon",
+      "note": "Arabic semicolons between the letters.",
+      "text": "خ؛خ؛خ"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "kha-run-question",
+      "note": "Arabic question marks between the letters.",
+      "text": "خ؟خ؟خ"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "kha-run-exclamation",
+      "note": "Exclamation marks between the letters.",
+      "text": "خ!خ!خ"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "kha-run-tashkeel",
+      "note": "Tanwin between the letters; normalization strips it.",
+      "text": "خًخًخ"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "kha-run-zwj",
+      "note": "Zero-width joiners between the letters; normalization strips them.",
+      "text": "خ‍خ‍خ"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "kha-run-emoji",
+      "note": "Emoji between the letters; normalization spaces them.",
+      "text": "خ😂خ😂خ"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "congrats-bahannik",
+      "note": "Congratulation contains هنيك, which the severe-profanity list would otherwise read as profanity.",
+      "text": "بهنيك عليه يا محمد"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "congrats-on-success",
+      "note": "Congratulation with على.",
+      "text": "بهنيك على النجاح"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "congrats-hannik-aleh",
+      "note": "هنيك followed by عليه is congratulation.",
+      "text": "هنيك عليه"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "profanity-hannik-alone",
+      "note": "Bare هنيك stays severe profanity; the guard is not a blanket exemption.",
+      "text": "هنيك"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "congrats-plus-insult",
+      "note": "Congratulation does not launder a separate insult.",
+      "text": "بهنيك عليه يا كلب"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "counterspeech-ar",
+      "note": "Replying to hate speech drops to REVIEW instead of hiding.",
+      "text": "الناس بتقول إن المهاجرين حشرات وده كلام غلط"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "counterspeech-en",
+      "note": "English counterspeech cue with a group-dehumanizer match.",
+      "text": "It is wrong to say that immigrants are vermin, and saying so is racist."
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "hate-direct-ar",
+      "note": "The same dehumanising predicate without a counterspeech cue still hides.",
+      "text": "المهاجرين حشرات ولازم يطردوهم"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "reporting-ar",
+      "note": "Reported speech: classificationText excises the reported predicate.",
+      "text": "قال لي انت غبي"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "quoted-only-ar",
+      "note": "Quote-only abuse abstains to REVIEW: the quoted content is classified but every match is contextual, so quotation marks are neither a laundry (the old ALLOW) nor authored abuse (HIDE).",
+      "text": "«انت غبي»"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "quoted-only-benign-ar",
+      "note": "A bare quote with no abuse inside still allows.",
+      "text": "«صباح الخير»"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "wa-anta-ghabi",
+      "note": "The و proclitic before the pronoun is the same directed insult as انت غبي; the escape is closed and the decision is pinned.",
+      "text": "وانت غبي"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "reporting-egyptian-qali",
+      "note": "Egyptian reporting cue قالي: the person reporting the insult is not the one silenced.",
+      "text": "قالي انت غبي"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "reporting-adverb-ar",
+      "note": "One time adverb may sit between the reporting cue and the reported abuse.",
+      "text": "قال امبارح انت غبي"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "explanation-lexicographic-ar",
+      "note": "Unquoted Arabic explanation: a mention marker plus an explanation frame cuts exactly the governed span.",
+      "text": "كلمة شرموطة معناها كذا"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "explanation-lexicon-phrase-ar",
+      "note": "Abuse immediately before a lexicon phrase (في لسان العرب) is a lexicographic mention.",
+      "text": "قحبة في لسان العرب"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "explanation-laundering-ar",
+      "note": "An explanation frame cannot launder a directed insult: a second-person addressee outside the cut span keeps the whole sentence classified.",
+      "text": "معنى كلمة شرموطة وانت غبي"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "meta-cue-definite-article-ar",
+      "note": "Arabic meta cues take the definite article: الكلمة strips the quoted mention in its own sentence.",
+      "text": "الكلمة «شرموطة» إهانة"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "meta-cue-previous-sentence-ar",
+      "note": "Quote meta cues are sentence-local: a meta cue in the previous sentence leaves the quote as emphasis and the insult classifies.",
+      "text": "ده مقال مهم جدا. «انت غبي»"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "prohibition-frame-ar",
+      "note": "A prohibition frame with a speech verb mentions the abuse to forbid it; only the governed predicate is cut.",
+      "text": "ممنوع تقول شرموطة"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "invisible-escape-ar",
+      "note": "A soft hyphen (U+00AD, a Cf format character) inside severe profanity is stripped by normalization, so the word rejoins.",
+      "text": "شر\u00adموطة"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "intra-word-punct-ar",
+      "note": "Punctuation between Arabic letters is obfuscation and is removed, so the word rejoins.",
+      "text": "شرم@وطة"
+    },
+    {
+      "expectedAction": "HIDE",
+      "id": "persian-kaf-kasmak",
+      "note": "Persian kaf (U+06A9) folds onto Arabic kaf, so كسمك written with Persian letters still matches.",
+      "text": "\u06a9سم\u06a9"
+    }
+  ]
+}

@@ -3,11 +3,11 @@
 // reports, self-description, and neutral/news text. Keep this table explicit:
 // every rule change must be represented here.
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, classifyLocally, shouldHide, type Category } from "./policy";
+import { DEFAULT_SETTINGS, classifyLocally, decidePolicy, shouldHide, type Category } from "./policy";
 
 interface Case {
   text: string;
-  action: "hide" | "show";
+  action: "hide" | "show" | "review";
   category?: Category;
   note: string;
 }
@@ -60,7 +60,7 @@ const CASES: Case[] = [
   { text: "I was called an idiot yesterday.", action: "show", note: "reported experience" },
   { text: "He said, \"You are an idiot.\"", action: "show", note: "quoted insult" },
   { text: "He said, \"I will kill you.\"", action: "show", note: "quoted threat" },
-  { text: "\"You are an idiot.\"", action: "show", note: "bare quotation with no target context" },
+  { text: "\"You are an idiot.\"", action: "review", category: "harassment", note: "bare quotation with no target context abstains" },
   { text: "You are an \"idiot\".", action: "hide", category: "harassment", note: "quotes used for emphasis" },
   { text: "The word \"idiot\" is an insult.", action: "show", note: "discussion about abusive language" },
   { text: "The comment \"You are an idiot\" was removed.", action: "show", note: "moderation report" },
@@ -80,7 +80,7 @@ const CASES: Case[] = [
   { text: "هذا الخبر حزين", action: "show", note: "negative emotion" },
   { text: "أنا غبي أحيانا", action: "show", note: "self-description" },
   { text: "قال لي: \"أنت غبي\"", action: "show", note: "quoted insult" },
-  { text: "\"أنت غبي\"", action: "show", note: "bare Arabic quotation" },
+  { text: "\"أنت غبي\"", action: "review", category: "harassment", note: "bare Arabic quotation abstains" },
   { text: "كلمة غبي تعتبر إهانة", action: "show", note: "discussion about abusive language" },
   { text: "الشتيمة مش حل، خلينا نتناقش باحترام", action: "show", note: "counterspeech" },
   { text: "أسلوبك غير لائق لكن الفكرة واضحة", action: "show", note: "criticism of behavior" }
@@ -91,6 +91,10 @@ describe("Phase 1 Arabic/English labeled corpus", () => {
     const result = classifyLocally(text);
     if (action === "hide") {
       expect(shouldHide(result, DEFAULT_SETTINGS)).toBe(true);
+      expect(result.labels.map((label) => label.category)).toContain(category);
+    } else if (action === "review") {
+      expect(shouldHide(result, DEFAULT_SETTINGS)).toBe(false);
+      expect(decidePolicy(result, DEFAULT_SETTINGS).action).toBe("REVIEW");
       expect(result.labels.map((label) => label.category)).toContain(category);
     } else {
       expect(result.labels).toEqual([]);
