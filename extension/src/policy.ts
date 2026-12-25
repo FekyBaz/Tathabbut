@@ -364,6 +364,19 @@ const HATE_GROUP_AR = "(?:المسلمين|المسيحيين|اليهود|ال�
 const HATE_GROUP_AB = "(?:moslimeen|masi7yeen|mo7agreen|neswan|so3odeyeen|mo3a2een|yahood|3arab)";
 const HATE_GROUP = `(?:\\b(?:all\\s+|every\\s+)?${HATE_GROUP_EN}\\b|(?<!\\p{L})(?:كل\\s+|جميع\\s+)?${HATE_GROUP_AR}(?!\\p{L})|(?<!\\p{L})(?:kol\\s+)?(?:el\\s+|al\\s+)?${HATE_GROUP_AB}\\b)`;
 
+// V16: the racial/ethnic register. Two shapes, and both require evidence that
+// the group is the target rather than the subject of ordinary reporting:
+// a slur word addressed to or predicated of an explicit target, and an ethnic
+// group noun followed by a dehumanising predicate. Only plural people nouns
+// are listed, so a country name («السعودية», «الهند») never supplies the
+// group, and «الأسود» is deliberately absent: in Egyptian Arabic it names
+// lions («الأسود والنمور»), and the people-reading is «السود».
+const ETHNIC_SLUR = `(?:ال)?زن(?:ج|و)(?:وج|ج|ي|يه|ة|ه)?`;
+const ETHNIC_GROUP = `(?:ال)?(?:زن(?:ج|و)(?:وج|ج|ي|يه|ة|ه)?|افارق(?:ه|ة)|خلايج(?:ه|ة)|هنود|هندي(?:ه|ة|ين)?|صين(?:يين|يون)|باكستان(?:يين|ي)|سوداني?ين|سود(?!ان)|سعودي?ين)`;
+const ABUSE_TARGET = `(?:انت|انتي|انتوا|انتم|هما|دول|كلهم)`;
+const ETHNIC_DEHUMANISER = `(?<!(?<!\\p{L})(?:مش|موش|ليس|ليست|غير)\\s+)(?:(?:ال)?(?:حيوانات|بهائم|بهايم|قرود|قرد(?:ه|ة)?|بقر(?:ه|ة)?|حمير|كلاب|جرذان|فئران)|اقل\\s+من\\s+البشر|مش\\s+بشر|مش\\s+ادمين|غير\\s+ادمين|انصاف\\s+بشر|زي\\s+البهائم|(?:ال)?عبيد(?!\\s+(?:ربنا|الله))|(?:ال)?رقيق|خدام|همج|ريحت(?:هم|ه|ها|كو)|(?:ال)?وسخ(?:ه|ة|ين)?|اوسخ)`;
+
+
 // The two group rules above match a dehumanising predicate about a group. That
 // shape also appears in counterspeech and in reports of what someone else said
 // ("it is wrong to say that immigrants are vermin", "the article argued that
@@ -372,7 +385,9 @@ const HATE_GROUP = `(?:\\b(?:all\\s+|every\\s+)?${HATE_GROUP_EN}\\b|(?<!\\p{L})(
 // REVIEW instead of HIDE rather than silencing the rule.
 const HATE_GROUP_RULE_IDS: ReadonlySet<string> = new Set([
   "hate.group-dehumanizer",
-  "hate.less-than-human"
+  "hate.less-than-human",
+  "hate.ethnic-slur-targeted",
+  "hate.ethnic-group-dehumanizer"
 ]);
 const COUNTERSPEECH_OR_ATTRIBUTION_CUE = /(?:\b(?:wrong\s+to\s+say|not\s+true|isn't\s+true|untrue|no\s+evidence|disagree|disgusting|awful|condemn\w*|racist|claiming|claims?|argued|argues|according\s+to|a\s+post|an\s+article|read\s+that|they\s+say|people\s+say|someone\s+said)\b|لا\s+يصح|مش\s+صح|غلط|كلام\s+فاضي|بتقول|بيقولوا|حسب\s+ما|منشور|مقال|بيزعم|بتزعم)/iu;
 
@@ -456,7 +471,11 @@ const patterns: Record<Category, RegExp[]> = {
     new RegExp(`${HATE_GROUP}[^.!?]{0,25}?(?:vermin|subhuman|parasites?|insects?|cockroaches?|حشرات|صراصير|7ashar\\w*)`, "iu"),
     // V15: the degradation formula, where the comparison rather than a noun
     // carries the abuse ("X are less than humans and must not study").
-    new RegExp(`${HATE_GROUP}[^.!?]{0,40}?(?:less than humans?|inferior to humans?|not human|اقل من البشر|a2al (?:men|mn) el bashar)`, "iu")
+    new RegExp(`${HATE_GROUP}[^.!?]{0,40}?(?:less than humans?|inferior to humans?|not human|اقل من البشر|a2al (?:men|mn) el bashar)`, "iu"),
+    // V16: a racial slur with an explicit target, in either order.
+    new RegExp(`(?<!\\p{L})(?:يا\\s*${ETHNIC_SLUR}|${ABUSE_TARGET}[^.!?]{0,30}?${ETHNIC_SLUR}|${ETHNIC_SLUR}[^.!?]{0,30}?${ABUSE_TARGET})(?!\\p{L})`, "u"),
+    // V16: an ethnic group noun and a dehumanising predicate in the same sentence.
+    new RegExp(`(?<!\\p{L})${ETHNIC_GROUP}[^.!?]{0,60}?${ETHNIC_DEHUMANISER}`, "u")
   ],
   threats: [
     /\b(?:i will|i'm going to|i am going to|i'll|im gonna|i'm gonna)\s+(?:(?:kill|hurt|attack|punch|stab|shoot|end)\s+(?:you|him|her|them)|beat\s+(?:you|him|her|them)\s+up)\b/i,
@@ -551,7 +570,9 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "hate.ar-eg-gender-harassment",
     "hate.en-ar-dehumanizing-racist",
     "hate.group-dehumanizer",
-    "hate.less-than-human"
+    "hate.less-than-human",
+    "hate.ethnic-slur-targeted",
+    "hate.ethnic-group-dehumanizer"
   ],
   threats: [
     "threats.en-future-harm",
