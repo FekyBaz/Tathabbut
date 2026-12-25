@@ -19,6 +19,7 @@ on:
       - 'extension/src/egyptian-arabic-abuse.ts'
       - 'extension/src/vulgarity-axis.ts'
       - 'extension/src/vulgarity-lexicon.json'
+      - 'eval/parity-probes.json'
   pull_request:
     paths:
       - 'android/**'
@@ -27,6 +28,7 @@ on:
       - 'extension/src/egyptian-arabic-abuse.ts'
       - 'extension/src/vulgarity-axis.ts'
       - 'extension/src/vulgarity-lexicon.json'
+      - 'eval/parity-probes.json'
   workflow_dispatch:
 
 permissions:
