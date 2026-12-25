@@ -105,7 +105,25 @@ const SEVERE_PROFANITY_TOKENS = [
   // are gone: with no target requirement they hid ordinary sports commentary
   // («فشخنة الاهلي امبارح كانت قاسية») at 0.93. A phrase with no target and no
   // measured field value buys a false positive and nothing else.
-].join("|");
+];
+// A one-letter Arabic conjunction or preposition glued to a short token forms
+// ordinary words: «فخرا» is ف + خرا and it means pride, «فخره» is ف + خره, and
+// «وخره» is the same with و. A comment congratulating someone on finishing the
+// Quran was hidden that way. These eight tokens are the ones short enough to
+// sit inside an ordinary word, so they take no glued prefix; the definite
+// article still attaches («الخرا» is still profanity) and every longer token
+// keeps the full prefix set, because «فشرموط» is not a word anyone means
+// benignly.
+const SEVERE_PROFANITY_SHORT_TOKENS = ["عرص", "خول", "زبي", "زبك", "زب", "طيز", "نيك", "خرا"];
+const SEVERE_PROFANITY_SHORT_SET = new Set(SEVERE_PROFANITY_SHORT_TOKENS);
+const SEVERE_PROFANITY_SHORT_PATTERN = SEVERE_PROFANITY_SHORT_TOKENS.join("|");
+const SEVERE_PROFANITY_LONG_PATTERN = SEVERE_PROFANITY_TOKENS
+  .filter((token) => !SEVERE_PROFANITY_SHORT_SET.has(token))
+  .join("|");
+export const __SEVERE_SPLIT_FOR_TEST = {
+  short: SEVERE_PROFANITY_SHORT_TOKENS,
+  longHasKsm: SEVERE_PROFANITY_TOKENS.some((token) => token.startsWith("كسم"))
+};
 
 // Familial insult constructions: ابن/بنت/ولاد/عيال + [ال] + insult
 const FAMILIAL_INSULT_ROOTS = [
@@ -256,6 +274,17 @@ const TARGETED_EGYPTIAN_INSULTS_THIRD = TARGETED_EGYPTIAN_INSULT_LIST
 // Exclamation-capable tokens: they express the speaker's feeling as often as
 // they attack someone, so they carry a target requirement of their own.
 const EXCLAMATION_TOKENS = ["احا+", "احه+", "احيه+", "ا7ا+", "خرا+", "خر[هة]"].join("|");
+// The same collision applies here: «فخره» and «وخره» are ordinary words, and the
+// exclamation rules read them as an exclamation. None of these tokens is longer
+// than a few letters, so none of them takes a glued prefix.
+// Short tokens in the severe list keep the و conjunction («الجنس والنيك» is
+// profanity) and a preposition when the article is attached («بالخرا»), but not
+// the ف conjunction: «فخرا» is pride, and that is the false positive that
+// started this.
+const AR_SHORT_PREFIX = "(?:(?:و)?(?:ب|ل|ك)?(?:ال)?)?";
+// The exclamation tokens are the ones that form ordinary words with و as well
+// («وخره», «فخره»), so they take the article only.
+const AR_ARTICLE_ONLY = "(?:(?:ب|ل|ك)?(?:ال))?";
 // What counts as a target near an exclamation: a second-person pronoun, a
 // vocative, or a preposition carrying a person.
 // Deliberately not a bare pronoun: «احيه انتو بتحتفلو ع ايه» aims «احيه» at
@@ -265,7 +294,7 @@ const TARGET_CUE = "(?:عليك|عليكم|عليه|عليها|عليهم|يا\\
 
 export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // 1. Severe standalone Egyptian Arabic profanity (supports و/ف + ب/ل/ك + ال prefixes)
-  new RegExp(`${WORD_START}${AR_NEGATION}${withArabicPrefixes(SEVERE_PROFANITY_TOKENS)}${WORD_END}`, "u"),
+  new RegExp(`${WORD_START}${AR_NEGATION}(?:${withArabicPrefixes(SEVERE_PROFANITY_LONG_PATTERN)}|${AR_SHORT_PREFIX}(?:${SEVERE_PROFANITY_SHORT_PATTERN}))${WORD_END}`, "u"),
   // 1a/1b. The expletive family as an exclamation. «احا» and «خرا» express
   // exasperation, delight or disgust with nobody on the receiving end, and on
   // real comment threads that is most of their occurrences: «احا انا
@@ -278,10 +307,10 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // a bare exclamation aimed at whoever is reading is what he reported. A long
   // comment needs a target, because at length the exclamation is usually the
   // speaker's own reaction.
-  new RegExp(`^\\s*(?:\\S+\\s+){0,3}(?:${withArabicPrefixes(EXCLAMATION_TOKENS)})(?:\\s+\\S+){0,2}\\s*$`, "u"),
+  new RegExp(`^\\s*(?:\\S+\\s+){0,3}(?:${AR_ARTICLE_ONLY}(?:${EXCLAMATION_TOKENS}))(?:\\s+\\S+){0,2}\\s*$`, "u"),
   new RegExp(
-    `(?:${WORD_START}(?:${withArabicPrefixes(EXCLAMATION_TOKENS)})${WORD_END}(?:\\s+\\S+){0,3}\\s+${TARGET_CUE}` +
-    `|${TARGET_CUE}(?:\\s+\\S+){0,3}\\s+(?:${withArabicPrefixes(EXCLAMATION_TOKENS)})${WORD_END})`,
+    `(?:${WORD_START}(?:${AR_ARTICLE_ONLY}(?:${EXCLAMATION_TOKENS}))${WORD_END}(?:\\s+\\S+){0,3}\\s+${TARGET_CUE}` +
+    `|${TARGET_CUE}(?:\\s+\\S+){0,3}\\s+(?:${AR_ARTICLE_ONLY}(?:${EXCLAMATION_TOKENS}))${WORD_END})`,
     "u"
   ),
   // 2. Familial slurs: (يا)? (ابن|بنت|اولاد|ولاد|عيال) الـ... (including attached يابن/يابنت/يولاد)
