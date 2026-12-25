@@ -364,6 +364,16 @@ const HATE_GROUP_AR = "(?:المسلمين|المسيحيين|اليهود|ال�
 const HATE_GROUP_AB = "(?:moslimeen|masi7yeen|mo7agreen|neswan|so3odeyeen|mo3a2een|yahood|3arab)";
 const HATE_GROUP = `(?:\\b(?:all\\s+|every\\s+)?${HATE_GROUP_EN}\\b|(?<!\\p{L})(?:كل\\s+|جميع\\s+)?${HATE_GROUP_AR}(?!\\p{L})|(?<!\\p{L})(?:kol\\s+)?(?:el\\s+|al\\s+)?${HATE_GROUP_AB}\\b)`;
 
+// V16 shared vocabulary: the words that dehumanise a group, in one place
+// because two rules need them. The vocabulary is shared; the group terms and
+// the rule IDs stay separate, so a change to one register's target list cannot
+// quietly widen the other's.
+const DEHUMANISING_ANIMALS = `(?:ال)?(?:حيوانات|بهائم|بهايم|قرود|قرد(?:ه|ة)?|كلاب|حمير|جرذان|فئران)`;
+const DEHUMANISING_SUBHUMAN = `اقل\\s+من\\s+البشر|مش\\s+بشر|مش\\s+ادمين|انصاف\\s+بشر`;
+const DEHUMANISING_SAVAGES = `همج`;
+const DEHUMANISING_CORE = `${DEHUMANISING_ANIMALS}|${DEHUMANISING_SUBHUMAN}|${DEHUMANISING_SAVAGES}`;
+const DEHUMANISING_GUARD = `(?<!(?<!\\p{L})(?:مش|موش|ليس|ليست|غير)\\s+)`;
+
 // V16: the racial/ethnic register. Two shapes, and both require evidence that
 // the group is the target rather than the subject of ordinary reporting:
 // a slur word addressed to or predicated of an explicit target, and an ethnic
@@ -374,7 +384,18 @@ const HATE_GROUP = `(?:\\b(?:all\\s+|every\\s+)?${HATE_GROUP_EN}\\b|(?<!\\p{L})(
 const ETHNIC_SLUR = `(?:ال)?زن(?:ج|و)(?:وج|ج|ي|يه|ة|ه)?`;
 const ETHNIC_GROUP = `(?:ال)?(?:زن(?:ج|و)(?:وج|ج|ي|يه|ة|ه)?|افارق(?:ه|ة)|خلايج(?:ه|ة)|هنود|هندي(?:ه|ة|ين)?|صين(?:يين|يون)|باكستان(?:يين|ي)|سوداني?ين|سود(?!ان)|سعودي?ين)`;
 const ABUSE_TARGET = `(?:انت|انتي|انتوا|انتم|هما|دول|كلهم)`;
-const ETHNIC_DEHUMANISER = `(?<!(?<!\\p{L})(?:مش|موش|ليس|ليست|غير)\\s+)(?:(?:ال)?(?:حيوانات|بهائم|بهايم|قرود|قرد(?:ه|ة)?|بقر(?:ه|ة)?|حمير|كلاب|جرذان|فئران)|اقل\\s+من\\s+البشر|مش\\s+بشر|مش\\s+ادمين|غير\\s+ادمين|انصاف\\s+بشر|زي\\s+البهائم|(?:ال)?عبيد(?!\\s+(?:ربنا|الله))|(?:ال)?رقيق|خدام|همج|ريحت(?:هم|ه|ها|كو)|(?:ال)?وسخ(?:ه|ة|ين)?|اوسخ)`;
+const ETHNIC_DEHUMANISER = `${DEHUMANISING_GUARD}(?:${DEHUMANISING_CORE}|(?:ال)?بقر(?:ه|ة)?|غير\\s+ادمين|زي\\s+البهائم|(?:ال)?عبيد(?!\\s+(?:ربنا|الله))|(?:ال)?رقيق|خدام|ريحت(?:هم|ه|ها|كو)|(?:ال)?وسخ(?:ه|ة|ين)?|اوسخ)`;
+
+// V16: the sectarian register. A religious group noun and a dehumanising
+// predicate in the same sentence, the same shape V15 uses for its group rules.
+// Damnation talk («مصيرهم النار», «ملكومش غير جهنم») is deliberately excluded:
+// in an Egyptian product that is ordinary doctrine as often as it is abuse, and
+// hiding a sermon is a worse error than missing a curse. Political labels
+// («ارهابيين») are excluded for the same reason, and bare «وسخ/قذر/نجس»
+// agreeing with a nearby noun is excluded because it hides argument
+// («حرب وسخه»), not dehumanisation.
+const RELIGIOUS_GROUP = `(?:ال)?(?:مسلم(?:يين|ين|ه)?|مسيح(?:يين|ين)|مسيحين|يهود(?:ي|يه)?|كف(?:ر|ار)(?:ه)?|كافر(?:ه|ين)?|ملاحده|ملحد(?:ه|ين)?|شيع(?:ه|ي|يين)?|اقباط|قبط(?:ي|يه)?|كفاتس(?:ه|ة)?|اسلامي(?:ين|يين)?)`;
+const RELIGIOUS_DEHUMANISER = `${DEHUMANISING_GUARD}(?:${DEHUMANISING_CORE}|(?:ال)?خنازير|(?:ال)?(?:قذر|وسخ|نجس)(?:ين)|(?:ال)?(?:انجس|اقذر|احقر|اوطى)|(?:عالم|ناس|شعب|جنس)\\s+(?:ال)?(?:وسخ|القذر|قذر|نجس))`;
 
 
 // The two group rules above match a dehumanising predicate about a group. That
@@ -387,7 +408,8 @@ const HATE_GROUP_RULE_IDS: ReadonlySet<string> = new Set([
   "hate.group-dehumanizer",
   "hate.less-than-human",
   "hate.ethnic-slur-targeted",
-  "hate.ethnic-group-dehumanizer"
+  "hate.ethnic-group-dehumanizer",
+  "hate.religious-group-dehumanizer"
 ]);
 const COUNTERSPEECH_OR_ATTRIBUTION_CUE = /(?:\b(?:wrong\s+to\s+say|not\s+true|isn't\s+true|untrue|no\s+evidence|disagree|disgusting|awful|condemn\w*|racist|claiming|claims?|argued|argues|according\s+to|a\s+post|an\s+article|read\s+that|they\s+say|people\s+say|someone\s+said)\b|لا\s+يصح|مش\s+صح|غلط|كلام\s+فاضي|بتقول|بيقولوا|حسب\s+ما|منشور|مقال|بيزعم|بتزعم)/iu;
 
@@ -475,7 +497,9 @@ const patterns: Record<Category, RegExp[]> = {
     // V16: a racial slur with an explicit target, in either order.
     new RegExp(`(?<!\\p{L})(?:يا\\s*${ETHNIC_SLUR}|${ABUSE_TARGET}[^.!?]{0,30}?${ETHNIC_SLUR}|${ETHNIC_SLUR}[^.!?]{0,30}?${ABUSE_TARGET})(?!\\p{L})`, "u"),
     // V16: an ethnic group noun and a dehumanising predicate in the same sentence.
-    new RegExp(`(?<!\\p{L})${ETHNIC_GROUP}[^.!?]{0,60}?${ETHNIC_DEHUMANISER}`, "u")
+    new RegExp(`(?<!\\p{L})${ETHNIC_GROUP}[^.!?]{0,60}?${ETHNIC_DEHUMANISER}`, "u"),
+    // V16: a religious group noun with a dehumanising predicate.
+    new RegExp(`(?<!\\p{L})${RELIGIOUS_GROUP}[^.!?]{0,60}?${RELIGIOUS_DEHUMANISER}`, "u")
   ],
   threats: [
     /\b(?:i will|i'm going to|i am going to|i'll|im gonna|i'm gonna)\s+(?:(?:kill|hurt|attack|punch|stab|shoot|end)\s+(?:you|him|her|them)|beat\s+(?:you|him|her|them)\s+up)\b/i,
@@ -572,7 +596,8 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "hate.group-dehumanizer",
     "hate.less-than-human",
     "hate.ethnic-slur-targeted",
-    "hate.ethnic-group-dehumanizer"
+    "hate.ethnic-group-dehumanizer",
+    "hate.religious-group-dehumanizer"
   ],
   threats: [
     "threats.en-future-harm",
