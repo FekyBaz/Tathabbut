@@ -50,9 +50,15 @@ public final class Classifier implements Decider {
     private static final String WORD_START = "(?<!\\p{L})";
     private static final String WORD_END = "(?!\\p{L})";
 
-    private static final Pattern PROHIBITED_REPORTED = Pattern.compile(
-            "(?<!\\p{L})(?:عمرك\\s+ما\\s+(?:قلت|قولت)|متقولش(?:\\s+لحد)?|ما\\s+تقولش(?:\\s+لحد)?"
-                    + "|ماينفعش\\s+تقول(?:\\s+لحد)?|لا\\s+تقول(?:\\s+لحد)?)\\s+[^.!?\\n،,]{1,60}(?!\\p{L})");
+    // A prohibition frame mentions the abuse to forbid it. It cuts exactly
+    // the governed predicate, like a reporting cue, so a directed vocative
+    // after it still hides. Every frame needs a speech verb: without one a
+    // directed imperative is not a mention. Mirrors PROHIBITION_CUE.
+    private static final Pattern PROHIBITION_CUE = Pattern.compile(
+            WORD_START + "(?:متقولش|ما\\s+تقولش|لا\\s+تقول|عمرك\\s+ما\\s+(?:قلت|قولت)"
+                    + "|(?:ممنوع|بلاش|مش\\s+مسموح|غير\\s+مسموح|عيب|حرام|اوعي|اياك|اياكي|حذار"
+                    + "|مينفعش|ماينفعش|مش\\s+صح|غلط|لا\\s+يصح)"
+                    + "\\s+(?:تقول|تقولي|تقولوا|تقولو|تشتم|تسب|تكتب|تنشر|تتكلم))" + WORD_END);
 
     private static final Pattern MOVIE_QUOTE = Pattern.compile(
             "(?:فكرني\\s+ب[^()]{0,60}|زي\\s+فيلم[^()]{0,60}|في\\s+مسلسل[^()]{0,60}"
@@ -68,8 +74,12 @@ public final class Classifier implements Decider {
                     + "(?:says|said|reads|read|contains|contained|uses|used)\\b"
                     + "|\\b(?:said|says|told|tells|called|calls|wrote|writes|posted|posts|texted|texts"
                     + "|quoted|quotes)\\s+(?:me|him|her|them|us)\\b"
+                    // The Egyptian report forms are the ones a complaint
+                    // actually uses; longest forms first. Mirrors REPORTING_CUE.
                     + "|" + WORD_START
-                    + "(?:نقل\\s+عنه\\s+قوله|نقلت\\s+عنه\\s+قولها|قال\\s+لي|قالت\\s+لي|قال|قالت|كتب|كتبت|يقال)"
+                    + "(?:نقل\\s+عنه\\s+قوله|نقلت\\s+عنه\\s+قولها|شتمني\\s+وقال|قالتلي|قالتلك"
+                    + "|قالولي|قالولك|قالي|قالك|قال\\s+لي|قالت\\s+لي|بيقولوا|بيقولو|بيقول"
+                    + "|وقال|فقال|وقالت|فقالت|قال|قالت|كتبوا|كتبتلي|كتب|كتبت|نشرت|نشر|يقال)"
                     + WORD_END
                     + "|" + WORD_START + "(?:ال)?(?:تعليق|منشور|مقال|كلمة)\\s+"
                     + "(?:بيقول|يقول|تقول|مكتوب(?:\\s+فيه)?|فيه)" + WORD_END
@@ -81,9 +91,16 @@ public final class Classifier implements Decider {
             "\\b(?:word|term|phrase|slur|insult|quote|quoted|example|discussion|article|comment|post"
                     + "|message|text|language|said|says|told|tells|called|calls|wrote|writes|posted|posts"
                     + "|reported|removed|deleted|moderated|unacceptable|offensive|abusive)\\b"
+                    // Arabic meta words take the definite article and
+                    // possessive/plural suffixes like any noun, and the
+                    // explanation vocabulary is meta language too. The cue
+                    // only counts in the quote's own sentence (see
+                    // stripQuotedSegments). Mirrors QUOTE_META_CUE.
                     + "|" + WORD_START
-                    + "(?:قال|قالت|كتب|كلمة|شتيمة|اهانة|مقال|منشور|تعليق|لغة|حذف|ازال|اتحذف|اتحذفت"
-                    + "|اتحذفوا|اتشال|اتشالت|اتمسح|اتمسحت)" + WORD_END,
+                    + "(?:ال)?(?:قال|قالت|كتب|كلمة|كلمات|شتيمة|شتائم|شتايم|اهانة|مقال|منشور"
+                    + "|تعليق|لغة|مصطلح|معنى|معني|امثلة|مثال|لفظ|الفاظ|شرح|تعريف|قاموس|معجم"
+                    + "|ويكيبيديا|حذف|ازال|اتحذف|اتحذفت|اتحذفوا|اتشال|اتشالت|اتمسح|اتمسحت)"
+                    + "(?:ات|ها|ه|ي|ين)?" + WORD_END,
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private static final Pattern EXPLICIT_ABUSE_DISCUSSION = Pattern.compile(
@@ -92,12 +109,31 @@ public final class Classifier implements Decider {
                     + "\\b(?:insult|insulting|slur|abuse|offensive|abusive|harmful)\\b",
             Pattern.CASE_INSENSITIVE);
 
+    // Arabic explanation of abuse, unquoted: an explanation frame must be
+    // present in the sentence, the abuse must sit next to a mention marker or
+    // a frame phrase, and no second-person addressee may stand outside the
+    // cut span. Mirrors EXPLANATION_FRAME/MENTION_MARKER/EXPLANATION_PHRASE/
+    // SECOND_PERSON_ADDRESSEE in policy.ts.
+    private static final Pattern EXPLANATION_FRAME = Pattern.compile(
+            WORD_START + "(?:ال)?(?:معني|معناها|تعني|يعني|تعريف|اصل|الاصل|معجم|قاموس|شرح"
+                    + "|بنشرح|نشرح|اهانة|شتيمة|لسان\\s+العرب|في\\s+اللغة)" + WORD_END);
+    private static final Pattern MENTION_MARKER = Pattern.compile(
+            WORD_START + "(?:ال)?(?:كلمة|لفظ|مصطلح|معني|تعريف|اصل|شتيمة)\\s+");
+    private static final Pattern EXPLANATION_PHRASE = Pattern.compile(
+            WORD_START + "(?:في\\s+(?:المعجم|القاموس|لسان\\s+العرب|الاصل|اللغة)|لسان\\s+العرب)"
+                    + WORD_END);
+    private static final Pattern SECOND_PERSON_ADDRESSEE = Pattern.compile(
+            WORD_START + "(?:و|ف)?(?:انت|انتي|انتوا|انتو|انتم|انك|انكي|انكم)" + WORD_END);
+    private static final Pattern EXPLANATION_GAP = Pattern.compile("^[\\s،,:]+");
+    private static final Pattern TRAILING_GAP = Pattern.compile("[\\s،,:]+$");
+
     private static final String QUOTED_SEGMENT_SOURCE = "[\"“”«»][^\"“”«»]*[\"“”«»]|'[^']*'";
     private static final Pattern QUOTED_SEGMENT = Pattern.compile(QUOTED_SEGMENT_SOURCE);
     private static final Pattern HAS_QUOTED_SEGMENT = Pattern.compile(QUOTED_SEGMENT_SOURCE);
     private static final Pattern QUOTED_SPAN = Pattern.compile(QUOTED_SEGMENT_SOURCE);
     private static final Pattern QUOTE_CHARS = Pattern.compile("[\"“”«»]");
-    private static final Pattern TERMINAL_QUOTE_TAIL = Pattern.compile("[.!?؟]\\s*['\"“”«»]\\s*$");
+    private static final Pattern TERMINAL_QUOTE_TAIL = Pattern.compile("[.!?؟]\\s*['\"«»]\\s*$");
+    private static final Pattern QUOTE_MARKS = Pattern.compile("[\"“”«»']");
     private static final Pattern SENTENCE_SPLIT = Pattern.compile("(?<=[.!?؟\\n])");
 
     private static final Pattern FIRST_PERSON_LEAD =
@@ -112,6 +148,14 @@ public final class Classifier implements Decider {
 
     private static final int MAX_GOVERNED_SPAN = 40;
 
+    // One time adverb may sit between a reporting cue and the reported abuse.
+    // The list is closed and exactly one word is skipped, so the cue cannot
+    // reach across a clause to launder an authored insult. Mirrors CUE_ADVERB.
+    private static final Pattern CUE_ADVERB = Pattern.compile(
+            "^(?:امبارح|النهارده|النهاردة|امس|دلوقتي|وقتها|ساعتها|بعدين|قبلها|فجاة|علنا|صراحة"
+                    + "|yesterday|today|earlier|then)(?!\\p{L})",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     private static final Pattern CUE_CONNECTOR = buildCueConnector();
 
     private static final Pattern NEGATED_THREAT = Pattern.compile(
@@ -124,13 +168,44 @@ public final class Classifier implements Decider {
             Pattern.compile("\\b(?:ana\\s+)?(?:mesh|msh)\\s+(?:ha2telek|hadrabak|haksarak)\\b",
                     Pattern.CASE_INSENSITIVE);
 
-    private static final Pattern ARABIC_ADDRESSEE = Pattern.compile("(?<!\\p{L})(?:انت|انتي|انتوا|انتم)\\s+");
+    private static final Pattern ARABIC_ADDRESSEE =
+            Pattern.compile("(?<!\\p{L})(?:و|ف)?(?:انت|انتي|انتوا|انتم)\\s+");
     private static final Pattern PRIZE_CUE = Pattern.compile(
             "\\b(?:prize|reward|won)\\b|جائزة|الجائزة|مبروك\\s+كسبت",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern PRIVATE_SOLICITATION = Pattern.compile(
             "\\b(?:dm|message)\\s+me\\b|ابعتلي\\s+(?:خاص|رسالة\\s+خاصة)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    // Guard constants generated from policy.ts (see gen-rules.mjs): the logic
+    // that sits beside the rule patterns in classifyLocally. The patterns alone
+    // are not the engine - without these, a lone «خ» hid as mockery, «بهنيك»
+    // hid as profanity, and counterspeech hid instead of dropping to REVIEW.
+    private static final Pattern CONGRATULATION =
+            compileGuard(RulesData.CONGRATULATION_SOURCE, RulesData.CONGRATULATION_FLAGS);
+    private static final Pattern COUNTERSPEECH_CUE =
+            compileGuard(RulesData.COUNTERSPEECH_CUE_SOURCE, RulesData.COUNTERSPEECH_CUE_FLAGS);
+    private static final Pattern MOCKERY_KHA_RUN =
+            compileGuard(RulesData.MOCKERY_KHA_RUN_SOURCE, RulesData.MOCKERY_KHA_RUN_FLAGS);
+    private static final Set<String> HATE_GROUP_RULE_IDS =
+            new HashSet<>(Arrays.asList(RulesData.HATE_GROUP_RULE_IDS));
+
+    /** Compile a generated guard pattern, mapping the JavaScript flags that have a Java meaning. */
+    private static Pattern compileGuard(String source, String jsFlags) {
+        int flags = 0;
+        if (jsFlags.indexOf('i') >= 0) {
+            flags |= Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+        }
+        if (jsFlags.indexOf('m') >= 0) {
+            flags |= Pattern.MULTILINE;
+        }
+        if (jsFlags.indexOf('s') >= 0) {
+            flags |= Pattern.DOTALL;
+        }
+        // 'g' and 'u' need no mapping: Matcher.find/replaceAll are already
+        // global, and Java's \p{...} classes are already Unicode-aware.
+        return Pattern.compile(source, flags);
+    }
 
     private static final Set<String> SEVERE_HARASSMENT_IDS = new HashSet<>(Arrays.asList(
             "harassment.en-fuck-screw-you",
@@ -256,7 +331,14 @@ public final class Classifier implements Decider {
 
     public static Classification classify(String text) {
         String normalized = TextNormalizer.normalize(text);
-        String ruleText = classificationText(normalized);
+        // A bare quote with no reporting or meta context abstains: the quoted
+        // content is classified, but every match is contextual, so the
+        // decision is REVIEW instead of HIDE or ALLOW. A bare quote with no
+        // abuse inside still allows. Mirrors classifyLocally in policy.ts.
+        boolean quotedOnly = isOnlyQuotedText(normalized);
+        String ruleText = quotedOnly
+                ? QUOTE_MARKS.matcher(normalized).replaceAll(" ")
+                : classificationText(normalized);
         List<Label> labels = new ArrayList<>();
         List<Match> matches = new ArrayList<>();
 
@@ -267,10 +349,23 @@ public final class Classifier implements Decider {
             if ("threats".equals(category)) {
                 matchText = NEGATED_ARABIZI_THREAT.matcher(NEGATED_THREAT.matcher(ruleText).replaceAll(" "))
                         .replaceAll(" ");
+            } else if ("harassment".equals(category)) {
+                // «بهنيك عليه» is congratulation, not the profanity «هنيك» it
+                // contains; neutralize it before the harassment rules run,
+                // exactly as classifyLocally does.
+                matchText = CONGRATULATION.matcher(ruleText).replaceAll(" مبروك ");
             }
             boolean categoryMatched = false;
             for (Rules.Rule rule : rules) {
                 if (!rule.pattern.matcher(matchText).find()) {
+                    continue;
+                }
+                // The mockery rule reads a single «خ» after normalization
+                // collapses the run, so the run itself is checked in the raw
+                // text: a lone letter (or one inside a sentence, «الإجابة خ»)
+                // is not mockery, however it is punctuated.
+                if (RulesData.MOCKERY_KHA_RULE_ID.equals(rule.ruleId)
+                        && (text == null || !MOCKERY_KHA_RUN.matcher(text).find())) {
                     continue;
                 }
                 boolean explicitAddressee = "harassment".equals(category)
@@ -280,7 +375,14 @@ public final class Classifier implements Decider {
                         && "spam.generic-promotion".equals(rule.ruleId)
                         && PRIZE_CUE.matcher(matchText).find()
                         && PRIVATE_SOLICITATION.matcher(matchText).find();
-                boolean high = !Rules.isContextual(rule.ruleId) || explicitAddressee || prizeAndPrivate;
+                // Counterspeech or attribution around a group-dehumanising
+                // match drops it to REVIEW: replying to hate speech is not
+                // hate speech. Mirrors hasCounterspeechCue in policy.ts.
+                boolean counterspeech = HATE_GROUP_RULE_IDS.contains(rule.ruleId)
+                        && COUNTERSPEECH_CUE.matcher(matchText).find();
+                boolean high = !quotedOnly
+                        && (!Rules.isContextual(rule.ruleId) || explicitAddressee || prizeAndPrivate)
+                        && !counterspeech;
                 matches.add(new Match(category, rule.ruleId, high));
                 categoryMatched = true;
             }
@@ -404,18 +506,22 @@ public final class Classifier implements Decider {
     // ------------------------------------------------------- text excision
 
     static String classificationText(String normalized) {
-        if (isOnlyQuotedText(normalized)) {
-            return "";
-        }
-        String text = PROHIBITED_REPORTED.matcher(normalized).replaceAll(" ");
+        // Explicitly prohibited abuse is mentioned, not used. Only the
+        // governed predicate is cut, never the rest of the clause, and a
+        // first-person lead does not make a prohibition authored speech.
+        String text = removeSentenceLocalCues(normalized, PROHIBITION_CUE, false);
+        // Unquoted Arabic explanation of a term.
+        text = cutExplanationSpans(text);
         text = MOVIE_QUOTE.matcher(text).replaceAll(" ");
         text = PAREN_SAID.matcher(text).replaceAll(" ");
+        // Reported spans are cut before the quote handling below, because
+        // that block replaces quote characters with spaces and the
+        // quoted-span branch would then have nothing left to measure.
         text = removeSentenceLocalCues(text, REPORTING_CUE);
-        if (QUOTE_META_CUE.matcher(text).find()) {
-            text = blankQuotedSegments(text);
-        } else {
-            text = QUOTE_CHARS.matcher(text).replaceAll(" ");
-        }
+        // Quoted segments with a meta cue in their own sentence are mentions
+        // and go; quotes without one are emphasis around a direct insult and
+        // only the quote marks go.
+        text = stripQuotedSegments(text);
         Matcher discussion = EXPLICIT_ABUSE_DISCUSSION.matcher(text);
         if (discussion.find()) {
             text = text.substring(0, discussion.start()) + " " + text.substring(discussion.end());
@@ -431,27 +537,154 @@ public final class Classifier implements Decider {
         return withoutQuotes.replaceAll("[\\s،,.!?؟\"'“”«»]", "").isEmpty();
     }
 
-    private static String blankQuotedSegments(String text) {
+    /**
+     * A quoted segment is stripped only when a meta cue stands in its own
+     * sentence, outside the quotes. A meta cue in a previous sentence leaves
+     * the quote as emphasis, and the insult inside it classifies. Mirrors
+     * stripQuotedSegments in policy.ts.
+     */
+    private static String stripQuotedSegments(String text) {
         Matcher matcher = QUOTED_SEGMENT.matcher(text);
-        StringBuffer buffer = new StringBuffer();
+        List<int[]> segments = new ArrayList<>();
         while (matcher.find()) {
-            String replacement = TERMINAL_QUOTE_TAIL.matcher(matcher.group()).find() ? " ." : " ";
-            matcher.appendReplacement(buffer, replacement);
+            segments.add(new int[]{matcher.start(), matcher.end()});
+            if (matcher.end() == matcher.start()) {
+                break;
+            }
         }
-        matcher.appendTail(buffer);
-        return buffer.toString();
+        if (segments.isEmpty()) {
+            return text;
+        }
+        String out = text;
+        for (int i = segments.size() - 1; i >= 0; i--) {
+            int start = segments.get(i)[0];
+            int end = segments.get(i)[1];
+            int sentenceStart = 0;
+            for (int j = start - 1; j >= 0; j--) {
+                if (isSentenceTerminator(text.charAt(j)) && !insideSegment(segments, j)) {
+                    sentenceStart = j + 1;
+                    break;
+                }
+            }
+            int sentenceEnd = text.length();
+            for (int j = end; j < text.length(); j++) {
+                if (isSentenceTerminator(text.charAt(j)) && !insideSegment(segments, j)) {
+                    sentenceEnd = j + 1;
+                    break;
+                }
+            }
+            StringBuilder sentence = new StringBuilder(text.substring(sentenceStart, sentenceEnd));
+            for (int k = segments.size() - 1; k >= 0; k--) {
+                int otherStart = segments.get(k)[0];
+                int otherEnd = segments.get(k)[1];
+                if (otherStart >= sentenceStart && otherStart < sentenceEnd) {
+                    for (int j = otherStart - sentenceStart; j < otherEnd - sentenceStart; j++) {
+                        sentence.setCharAt(j, ' ');
+                    }
+                }
+            }
+            // Preserve a sentence boundary when a quoted segment ends with
+            // terminal punctuation: eating the period would merge the
+            // reported sentence with a later authored sentence.
+            String segment = text.substring(start, end);
+            String replacement = QUOTE_META_CUE.matcher(sentence).find()
+                    ? (TERMINAL_QUOTE_TAIL.matcher(segment).find() ? " ." : " ")
+                    : QUOTE_CHARS.matcher(segment).replaceAll(" ");
+            out = out.substring(0, start) + replacement + out.substring(end);
+        }
+        return out;
     }
 
-    private static String removeSentenceLocalCues(String text, Pattern cuePattern) {
+    private static boolean isSentenceTerminator(char c) {
+        return c == '.' || c == '!' || c == '?' || c == '؟' || c == '\n';
+    }
+
+    private static boolean insideSegment(List<int[]> segments, int index) {
+        for (int[] segment : segments) {
+            if (index > segment[0] && index < segment[1]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String cutExplanationSpans(String text) {
         String[] sentences = SENTENCE_SPLIT.split(text, -1);
         List<String> out = new ArrayList<>(sentences.length);
         for (String sentence : sentences) {
-            out.add(cutReportedSpans(sentence, cuePattern));
+            out.add(cutExplanationSpansInSentence(sentence));
         }
-        return WHITESPACE.matcher(Texts.join(" ", out)).replaceAll(" ").trim();
+        return Texts.join(" ", out);
     }
 
-    private static String cutReportedSpans(String sentence, Pattern cuePattern) {
+    private static String cutExplanationSpansInSentence(String sentence) {
+        if (!EXPLANATION_FRAME.matcher(sentence).find()) {
+            return sentence;
+        }
+        List<int[]> spans = new ArrayList<>();
+        Matcher marker = MENTION_MARKER.matcher(sentence);
+        while (marker.find()) {
+            addExplanationSpan(sentence, marker.end(), spans);
+        }
+        Matcher phrase = EXPLANATION_PHRASE.matcher(sentence);
+        while (phrase.find()) {
+            int after = phrase.end();
+            Matcher gap = EXPLANATION_GAP.matcher(sentence.substring(after));
+            addExplanationSpan(sentence, after + (gap.lookingAt() ? gap.end() : 0), spans);
+            // Abuse immediately before the phrase: a rule match must end
+            // exactly where the phrase begins, minus the gap.
+            int beforeEnd = TRAILING_GAP.matcher(sentence.substring(0, phrase.start()))
+                    .replaceAll("").length();
+            for (int start = Math.max(0, beforeEnd - MAX_GOVERNED_SPAN); start < beforeEnd; start++) {
+                if (start > 0 && !Character.isWhitespace(sentence.charAt(start - 1))) {
+                    continue;
+                }
+                if (start + longestRuleMatchAt(sentence.substring(start)) == beforeEnd) {
+                    spans.add(new int[]{start, beforeEnd});
+                }
+            }
+        }
+        if (spans.isEmpty()) {
+            return sentence;
+        }
+        spans.sort((a, b) -> Integer.compare(b[0], a[0]));
+        StringBuilder text = new StringBuilder(sentence);
+        for (int[] span : spans) {
+            for (int index = span[0]; index < span[1]; index++) {
+                text.setCharAt(index, ' ');
+            }
+        }
+        // An explanation frame cannot launder a directed insult: if a
+        // second-person addressee stands outside the cut span, nothing is cut.
+        if (SECOND_PERSON_ADDRESSEE.matcher(text).find()) {
+            return sentence;
+        }
+        return WHITESPACE.matcher(text.toString()).replaceAll(" ").trim();
+    }
+
+    private static void addExplanationSpan(String sentence, int start, List<int[]> spans) {
+        int length = longestRuleMatchAt(sentence.substring(start));
+        if (length > 0) {
+            spans.add(new int[]{start, start + length});
+        }
+    }
+
+    private static String removeSentenceLocalCues(String text, Pattern cuePattern) {
+        return removeSentenceLocalCues(text, cuePattern, true);
+    }
+
+    private static String removeSentenceLocalCues(
+            String text, Pattern cuePattern, boolean checkFirstPerson) {
+        String[] sentences = SENTENCE_SPLIT.split(text, -1);
+        List<String> out = new ArrayList<>(sentences.length);
+        for (String sentence : sentences) {
+            out.add(cutReportedSpans(sentence, cuePattern, checkFirstPerson));
+        }
+        return Texts.join(" ", out);
+    }
+
+    private static String cutReportedSpans(
+            String sentence, Pattern cuePattern, boolean checkFirstPerson) {
         Matcher cue = cuePattern.matcher(sentence);
         List<int[]> spans = new ArrayList<>();
         while (cue.find()) {
@@ -464,7 +697,9 @@ public final class Classifier implements Decider {
         for (int i = spans.size() - 1; i >= 0; i--) {
             int start = spans.get(i)[0];
             int cueEnd = spans.get(i)[1];
-            if (FIRST_PERSON_LEAD.matcher(sentence.substring(0, start)).find()) {
+            // A first-person author clause is authored speech, not
+            // third-party reporting. Prohibition frames skip this check.
+            if (checkFirstPerson && FIRST_PERSON_LEAD.matcher(sentence.substring(0, start)).find()) {
                 continue;
             }
             int length = governedSpanLength(sentence.substring(cueEnd));
@@ -490,13 +725,13 @@ public final class Classifier implements Decider {
         return index;
     }
 
-    private static int governedSpanLength(String rest) {
-        int start = skipConnectors(rest);
-        String from = rest.substring(start);
-        if (!from.isEmpty() && "\"“”«»'".indexOf(from.charAt(0)) >= 0) {
-            Matcher quoted = QUOTED_SPAN.matcher(from);
-            return quoted.lookingAt() ? quoted.end() : from.length();
-        }
+    /**
+     * The engine's own longest rule match starting exactly at {@code from},
+     * capped so a span cut can never swallow more than one predicate.
+     * Anchoring by position is what keeps every cut exactly as wide as the
+     * abuse evidence. Mirrors longestRuleMatchAt in policy.ts.
+     */
+    private static int longestRuleMatchAt(String from) {
         int longest = 0;
         for (List<Rules.Rule> rules : Rules.byCategory()) {
             for (Rules.Rule rule : rules) {
@@ -506,9 +741,27 @@ public final class Classifier implements Decider {
                 }
             }
         }
-        if (longest == 0) {
+        return Math.min(longest, MAX_GOVERNED_SPAN);
+    }
+
+    /** Length of the text the cue governs, measured from the end of the cue. */
+    private static int governedSpanLength(String rest) {
+        int start = skipConnectors(rest);
+        String from = rest.substring(start);
+        if (!from.isEmpty() && "\"“”«»'".indexOf(from.charAt(0)) >= 0) {
+            Matcher quoted = QUOTED_SPAN.matcher(from);
+            return quoted.lookingAt() ? quoted.end() : from.length();
+        }
+        int direct = longestRuleMatchAt(from);
+        if (direct > 0) {
+            return start + direct;
+        }
+        Matcher adverb = CUE_ADVERB.matcher(from);
+        if (!adverb.lookingAt()) {
             return 0;
         }
-        return start + Math.min(longest, MAX_GOVERNED_SPAN);
+        int afterAdverb = adverb.end() + skipConnectors(from.substring(adverb.end()));
+        int governed = longestRuleMatchAt(from.substring(afterAdverb));
+        return governed > 0 ? start + afterAdverb + governed : 0;
     }
 }
