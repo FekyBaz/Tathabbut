@@ -23,8 +23,25 @@ describe("a comment being typed is not mockery", () => {
     }
   });
 
+  it("still hides a run split by separators", () => {
+    // The run is the evidence however it is punctuated: spacing, dots,
+    // hyphens or tatweel between the letters is the same mockery run, and
+    // these forms hid before the lone-letter guard existed.
+    for (const text of ["خ خ خ", "خ خ", "خ.خ.خ", "خ-خ-خ", "خـخ", "خــخ شكرا", "خ خخ", "خخ خ"]) {
+      expect(decide(text).action, text).toBe("HIDE");
+    }
+  });
+
   it("still leaves a word that merely contains the letter visible", () => {
     for (const text of ["خالد", "خبر مهم", "الخ", "مخ"]) {
+      expect(decide(text).action, text).toBe("ALLOW");
+    }
+  });
+
+  it("does not join a lone letter to a following word", () => {
+    // A separated run needs the next خ to stand alone too: a lone letter
+    // before or after a word that starts with خ is not a run.
+    for (const text of ["خ. خالد جه", "خالد خ", "خ خبر", "خبر خ", "الخ الخ", "مخ مخ"]) {
       expect(decide(text).action, text).toBe("ALLOW");
     }
   });
