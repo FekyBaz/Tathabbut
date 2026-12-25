@@ -32,6 +32,24 @@ describe("a comment being typed is not mockery", () => {
     }
   });
 
+  it("still hides a run split by Arabic punctuation, marks or invisibles", () => {
+    // Normalization strips or spaces every one of these separators, so the
+    // collapsed «خ» reaches the rule; the raw-text guard has to count the run
+    // through them too, or «خ،خ،خ» is a trivial bypass of «خخخ».
+    for (const text of [
+      "خ،خ،خ", "خ، خ، خ", "خ؛خ؛خ", "خ؟خ؟خ", "خ!خ!خ", "خ/خ/خ", "خ_خ_خ",
+      "خًخًخ", "خ\u200Dخ\u200Dخ", "خ\uFE0Fخ", "خ😂خ😂خ", "الإجابة خ،خ،خ غلط"
+    ]) {
+      expect(decide(text).action, text).toBe("HIDE");
+    }
+  });
+
+  it("still leaves a lone letter inside a longer comment visible", () => {
+    for (const text of ["الإجابة خ", "الإجابة خ.", "اختر خ أو ص", "خ، خالد جه"]) {
+      expect(decide(text).action, text).toBe("ALLOW");
+    }
+  });
+
   it("still leaves a word that merely contains the letter visible", () => {
     for (const text of ["خالد", "خبر مهم", "الخ", "مخ"]) {
       expect(decide(text).action, text).toBe("ALLOW");

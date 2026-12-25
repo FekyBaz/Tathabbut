@@ -537,3 +537,139 @@ describe("popup custom muted keywords", () => {
       .toBe(t("ar").customTermRemove + ": كلمة");
   });
 });
+
+describe("popup sensitivity slider and load guard", () => {
+  const slider = () => document.getElementById("threshold") as HTMLInputElement;
+  const saveButton = () => document.getElementById("save") as HTMLButtonElement;
+  const syncSet = () => (globalThis as unknown as {
+    chrome: { storage: { sync: { set: ReturnType<typeof vi.fn> } } };
+  }).chrome.storage.sync.set;
+  const syncGet = () => (globalThis as unknown as {
+    chrome: { storage: { sync: { get: ReturnType<typeof vi.fn> } } };
+  }).chrome.storage.sync.get;
+  const savedSettings = () => storedSettings as { threshold?: number; customBlockedTerms?: string[] };
+
+  async function reopen(): Promise<void> {
+    document.body.innerHTML = popupBodyHtml();
+    installPopupChromeStub();
+    await loadPopupModule();
+  }
+
+  it("spans 50-100% and starts at the 67% that matches the 0.85 default", async () => {
+    expect(slider().min).toBe("50");
+    expect(slider().max).toBe("100");
+    expect(slider().value).toBe("67");
+    expect(text("thresholdValue")).toBe("67%");
+    await loadPopupModule();
+    expect(slider().value).toBe("67");
+    expect(text("thresholdValue")).toBe("67%");
+  });
+
+  it("labels the slider as blocking sensitivity in English", async () => {
+    await loadPopupModule();
+    await switchLanguage("en");
+    expect(text("thresholdLabel")).toContain("Blocking sensitivity");
+    expect(text("thresholdLabel")).not.toContain("Rule-strength");
+  });
+
+  it("saves an untouched out-of-range threshold verbatim instead of clipping it", async () => {
+    // 0.60 is reachable from Android but below the slider's 0.65 floor; it
+    // displays as 100% and an untouched save must not rewrite it to 0.65.
+    storedSettings = { ...DEFAULT_SETTINGS, threshold: 0.6, customBlockedTerms: ["spoiler"] };
+    await loadPopupModule();
+    expect(slider().value).toBe("100");
+    saveButton().click();
+    await settle(150);
+    expect(savedSettings().threshold).toBe(0.6);
+    expect(savedSettings().customBlockedTerms).toEqual(["spoiler"]);
+
+    storedSettings = { ...DEFAULT_SETTINGS, threshold: 0.97 };
+    await reopen();
+    expect(slider().value).toBe("50");
+    saveButton().click();
+    await settle(150);
+    expect(savedSettings().threshold).toBe(0.97);
+  });
+
+  it("does not drift the threshold when the slider is dragged back to its percent", async () => {
+    // 0.855 displays as 66%; converting 66% back would store 0.85.
+    storedSettings = { ...DEFAULT_SETTINGS, threshold: 0.855 };
+    await loadPopupModule();
+    expect(slider().value).toBe("66");
+    slider().value = "70";
+    slider().dispatchEvent(new Event("input", { bubbles: true }));
+    slider().value = "66";
+    slider().dispatchEvent(new Event("input", { bubbles: true }));
+    saveButton().click();
+    await settle(150);
+    expect(savedSettings().threshold).toBe(0.855);
+  });
+
+  it("converts a genuinely moved slider, including to 100%", async () => {
+    storedSettings = { ...DEFAULT_SETTINGS, threshold: 0.6 };
+    await loadPopupModule();
+    slider().value = "90";
+    slider().dispatchEvent(new Event("input", { bubbles: true }));
+    saveButton().click();
+    await settle(150);
+    expect(savedSettings().threshold).toBe(0.71);
+
+    storedSettings = { ...DEFAULT_SETTINGS };
+    await reopen();
+    slider().value = "100";
+    slider().dispatchEvent(new Event("input", { bubbles: true }));
+    saveButton().click();
+    await settle(150);
+    expect(savedSettings().threshold).toBe(0.65);
+  });
+
+  it("keeps save and keyword writes disabled until the load succeeds", async () => {
+    let release!: (value: unknown) => void;
+    syncGet().mockImplementationOnce(
+      () => new Promise((resolve) => { release = resolve; })
+    );
+    vi.resetModules();
+    await import("./popup");
+    await settle(10);
+    expect(saveButton().disabled).toBe(true);
+    expect((document.getElementById("customTermAdd") as HTMLButtonElement).disabled).toBe(true);
+    expect((document.getElementById("customTermInput") as HTMLInputElement).disabled).toBe(true);
+    // Even a dispatched click cannot write the blank form over storage.
+    saveButton().dispatchEvent(new Event("click", { bubbles: true }));
+    await settle(10);
+    expect(syncSet()).not.toHaveBeenCalled();
+
+    release({ tathabbutSettings: { ...DEFAULT_SETTINGS, customBlockedTerms: ["spoiler"] } });
+    await settle(100);
+    expect(saveButton().disabled).toBe(false);
+    expect((document.getElementById("customTermAdd") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("never overwrites settings or keywords when the load fails", async () => {
+    storedSettings = {
+      ...DEFAULT_SETTINGS,
+      enabled: false,
+      threshold: 0.6,
+      customBlockedTerms: ["spoiler", "clickbait"]
+    };
+    syncGet().mockImplementation(async () => {
+      throw new Error("storage unavailable");
+    });
+    await loadPopupModule();
+    expect(text("status")).toBe(t("ar").statusLoadFailed);
+    expect(saveButton().disabled).toBe(true);
+    expect((document.getElementById("customTermAdd") as HTMLButtonElement).disabled).toBe(true);
+    expect((document.getElementById("customTermInput") as HTMLInputElement).disabled).toBe(true);
+
+    saveButton().dispatchEvent(new Event("click", { bubbles: true }));
+    const input = document.getElementById("customTermInput") as HTMLInputElement;
+    input.value = "newterm";
+    (document.getElementById("customTermAdd") as HTMLButtonElement)
+      .dispatchEvent(new Event("click", { bubbles: true }));
+    await settle(100);
+
+    expect(syncSet()).not.toHaveBeenCalled();
+    expect(savedSettings().threshold).toBe(0.6);
+    expect(savedSettings().customBlockedTerms).toEqual(["spoiler", "clickbait"]);
+  });
+});

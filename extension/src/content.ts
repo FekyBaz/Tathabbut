@@ -21,6 +21,15 @@ const CONTENT_UNIT_SELECTOR = ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR + ", " 
 // This fallback starts at the text component and descends to the smallest
 // block that carries the text, so it never selects the vscroller/screen/feed.
 const SERVER_TEXT_SELECTOR = '[data-mcomponent="ServerTextArea"]';
+// Deliberately NOT covered, pending live-DOM measurement (see
+// docs/MANUAL_TEST.md, "DOM surface measurement"): overlay reel comments,
+// stories, search-result snippets, notifications, Messenger bubbles, profile
+// bios, and text carried only in aria-label/alt/title. Their shapes here are
+// guesses - likely bare div[dir="auto"]/span with no unit ancestor, or
+// role="button" cards - and widening selectors on a guess risks hiding
+// interface chrome or whole cards. Capture each surface's real structure
+// first, then add the narrowest selector the capture proves. Shadow DOM,
+// iframes and messenger.com are likewise out of scope until measured.
 // Text inside controls, editable fields, or hidden/virtualized regions is not
 // feed content. Anchors are deliberately NOT suppressed: Facebook often makes
 // real content navigable, and benign author names simply classify as shown.
@@ -32,6 +41,13 @@ const SUPPRESSED_CONTEXTS: ReadonlyArray<readonly [string, string]> = [
   ["editable", '[contenteditable]:not([contenteditable="false"])'],
   ["role-navigation", '[role="navigation"]'],
   ["role-banner", '[role="banner"]'],
+  // Application chrome, not feed content: a standalone p/li inside a menu,
+  // listbox, tab strip or toolbar is a control label, and hiding it would
+  // break the interface around the post.
+  ["role-menu", '[role="menu"]'],
+  ["role-listbox", '[role="listbox"]'],
+  ["role-tablist", '[role="tablist"]'],
+  ["role-toolbar", '[role="toolbar"]'],
   ["hidden-attribute", "[hidden]"],
   ["aria-hidden", '[aria-hidden="true"]']
 ];
@@ -62,6 +78,13 @@ const MAX_TEXT_LENGTH = 4000;
 const MAX_QUEUED_ITEMS = 200;
 let settings: UserSettings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories] };
 let settingsVersion = 0;
+// Nothing is classified until the first settings read settles. The observer
+// starts immediately, but evaluating against the built-in defaults first
+// would briefly hide content for a reader who turned filtering off (or set
+// a gentler threshold). The first loadSettings() scan picks up everything
+// already on the page once the real settings are known; a failed first read
+// opens the gate on the defaults, which is the documented fallback.
+let settingsReady = false;
 // A settings read can overlap a later storage.onChanged event. Only the newest
 // load may apply its response; older reads are discarded at each await boundary.
 let settingsLoadSeq = 0;
@@ -215,6 +238,7 @@ const STATUS_MIN_INTERVAL_MS = 1000;
 
 let lastStatusKey = "";
 let lastStatusWrite = 0;
+let statusTrailingTimer: number | undefined;
 
 function currentStatus(): ContentStatus {
   return {
@@ -259,7 +283,24 @@ async function persistStatus(force: boolean): Promise<void> {
     const now = Date.now();
     if (!force) {
       if (key === lastStatusKey) return;
-      if (now - lastStatusWrite < STATUS_MIN_INTERVAL_MS) return;
+      const waitMs = STATUS_MIN_INTERVAL_MS - (now - lastStatusWrite);
+      if (waitMs > 0) {
+        // Trailing write: without it the last burst of counters in a quiet
+        // tab is dropped by the throttle and the popup shows stale numbers
+        // indefinitely. One coalesced timer re-reads the counters when the
+        // interval expires, so it always carries the latest values.
+        if (statusTrailingTimer === undefined) {
+          statusTrailingTimer = window.setTimeout(() => {
+            statusTrailingTimer = undefined;
+            void persistStatus(false);
+          }, waitMs);
+        }
+        return;
+      }
+    }
+    if (statusTrailingTimer !== undefined) {
+      window.clearTimeout(statusTrailingTimer);
+      statusTrailingTimer = undefined;
     }
     lastStatusKey = key;
     lastStatusWrite = now;
@@ -420,6 +461,20 @@ export function readText(element: Element, isolateNestedText = false): string {
       ", .tathabbut-reveal, .tathabbut-notice, .tathabbut-feedback"
   )
     .forEach((nestedUnit) => nestedUnit.remove());
+  // Text the reader cannot see must not decide a hide: aria-hidden and
+  // hidden descendants (screen-reader duplicates, collapsed regions) and
+  // inline display:none/visibility:hidden subtrees are dropped. Only inline
+  // style is checked - a detached clone has no reliable computed style, and
+  // class-based hiding is the suppressed-context check's job at discovery.
+  // The root itself is exempt: an aria-hidden copy's own text is read through
+  // here to match it against its visible twin (hideSameTextCopies).
+  clone.querySelectorAll('[aria-hidden="true"], [hidden]').forEach((invisible) => invisible.remove());
+  clone.querySelectorAll("[style]").forEach((styled) => {
+    const style = (styled as HTMLElement).style;
+    if (style !== undefined && (style.display === "none" || style.visibility === "hidden")) {
+      styled.remove();
+    }
+  });
   if (isolateNestedText) {
     // An SSR leaf may contain a nested independent text region (a reply or a
     // duplicate render). The leaf's own text is the only safe classification
@@ -1353,16 +1408,24 @@ export function evaluate(element: Element, trigger: "scan" | "mutation" = "scan"
     lifecycleGuard("evaluate");
     return;
   }
+  // See settingsReady: never classify against defaults before the first
+  // settings read settles. The load's own scan re-discovers the page.
+  if (!settingsReady) return;
   const candidateId = element instanceof Element ? diagnosticCandidateId(element) : undefined;
   if (!(element instanceof HTMLElement) || !element.isConnected) {
     debugLog("candidate", { candidateId, stage: "evaluate", trigger, connected: false,
       outcome: "detached-or-not-html-element" });
     return;
   }
-  const suppression = element.matches(CONTENT_UNIT_SELECTOR) ? suppressionReason(element) : null;
-  if (suppression !== null) {
-    debugCandidateSkip(element, `suppressed:${suppression}:${settingsVersion}`, {
-      candidateId, reason: "suppressed", suppression, trigger
+  const suppression = suppressionReason(element);
+  if (suppression !== null || isComposer(element)) {
+    // A unit can become suppressed after it was hidden (aria-hidden/hidden
+    // toggled, role changed, turned into a composer). Its hide presentation
+    // must not outlive the reason it was a candidate.
+    reveal(element, "suppressed");
+    itemStates.delete(element);
+    debugCandidateSkip(element, `suppressed:${suppression ?? "composer"}:${settingsVersion}`, {
+      candidateId, reason: "suppressed", suppression: suppression ?? "composer", trigger
     });
     return;
   }
@@ -1507,6 +1570,7 @@ function scheduleQueueRetry(): void {
 }
 
 export function scan(): void {
+  if (!settingsReady) return;
   // Counts are collected only while diagnostics are on, so normal filtering
   // does no extra DOM queries.
   const report = debugEnabled ? createDiscoveryReport() : undefined;
@@ -1526,9 +1590,32 @@ export function scan(): void {
 // One concise, throttled summary per burst instead of a line per mutation.
 let lastMutationReportAt = 0;
 
+// Mutation batches are coalesced into one pass per macrotask. A busy feed
+// delivers many batches back to back (and our own hide controls add more);
+// processing each synchronously re-ran discovery and text extraction for the
+// same units repeatedly. The affected set already deduplicates units, so
+// coalescing only merges work, it never drops a unit: every record is kept
+// until the flush, and a 0ms timer keeps the delay below one frame.
+let pendingMutationRecords: MutationRecord[] = [];
+let mutationTimer: number | undefined;
+
 function processMutations(records: MutationRecord[]): void {
   if (disposed) {
     lifecycleGuard("processMutations");
+    return;
+  }
+  pendingMutationRecords.push(...records);
+  if (mutationTimer === undefined) {
+    mutationTimer = window.setTimeout(flushMutations, 0);
+  }
+}
+
+function flushMutations(): void {
+  mutationTimer = undefined;
+  const records = pendingMutationRecords;
+  pendingMutationRecords = [];
+  if (disposed) {
+    lifecycleGuard("flushMutations");
     return;
   }
   const report = debugEnabled ? createDiscoveryReport() : undefined;
@@ -1541,6 +1628,30 @@ function processMutations(records: MutationRecord[]): void {
       if (containingUnit) affected.add(containingUnit);
       for (const nestedUnit of unitsWithin(addedNode, report)) affected.add(nestedUnit);
     }
+    if (record.type === "attributes" && record.target instanceof Element) {
+      const target = record.target;
+      // A watched attribute can make units appear or disappear without any
+      // childList change: aria-hidden/hidden lifted reveals a suppressed
+      // unit to discovery, role="article" creates one, contenteditable
+      // turns one into a composer. Look inside the target as well as at it.
+      for (const nestedUnit of unitsWithin(target, report)) affected.add(nestedUnit);
+      // A hidden unit under a newly suppressed ancestor is no longer
+      // discoverable, so discovery alone would never revisit it; evaluate
+      // hidden descendants explicitly so evaluate() can reveal them.
+      target.querySelectorAll("." + HIDDEN_CLASS).forEach((hidden) => affected.add(hidden));
+      if (target.classList.contains(HIDDEN_CLASS)) {
+        const noLongerUnit = record.attributeName === "role" &&
+          !target.matches(ARTICLE_SELECTOR + ", " + COMMENT_SELECTOR) &&
+          !isStandaloneTextBlock(target) &&
+          unitSource.get(target) !== "ssr";
+        if (noLongerUnit || suppressionReason(target) !== null || isComposer(target)) {
+          reveal(target, "attribute-change");
+          itemStates.delete(target);
+        } else {
+          affected.add(target);
+        }
+      }
+    }
   }
   const now = Date.now();
   if (now - lastMutationReportAt >= 1000) {
@@ -1548,6 +1659,64 @@ function processMutations(records: MutationRecord[]): void {
     debugLog("mutations", { batches: records.length, affected: affected.size, ...(report ?? {}) });
   }
   for (const element of affected) evaluate(element, "mutation");
+}
+
+// Which settings can change a hide decision or the hide presentation.
+// Language, the diagnostics flag, the review-only second axis switch and the
+// Ajr view-counting switch cannot: changing only those must not cancel a
+// manual reveal or re-hide what the reader chose to see. They still apply to
+// units evaluated afterwards because the settings object itself is replaced.
+function filteringSettingsChanged(previous: UserSettings, next: UserSettings): boolean {
+  const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
+    a.length === b.length && a.every((item) => b.includes(item));
+  return previous.enabled !== next.enabled ||
+    previous.threshold !== next.threshold ||
+    previous.replaceWithAjr !== next.replaceWithAjr ||
+    (previous.hideNoise !== false) !== (next.hideNoise !== false) ||
+    !sameSet(previous.enabledCategories, next.enabledCategories) ||
+    !sameSet(previous.customBlockedTerms ?? [], next.customBlockedTerms ?? []);
+}
+
+// A language-only change re-labels the controls already on the page in
+// place. Revealing everything and re-hiding it (the old path) also cancelled
+// manual reveals; relabeling keeps every decision exactly as it was.
+function relabelHiddenPresentations(): void {
+  const strings = t(settings.language);
+  const lang = settings.language === "ar" ? "ar" : "en";
+  document.querySelectorAll("." + HIDDEN_CLASS).forEach((target) => {
+    target.querySelectorAll(":scope > .tathabbut-reveal").forEach((button) => {
+      button.textContent = strings.revealLabel;
+      button.setAttribute("aria-label", strings.revealAria);
+    });
+    target.querySelectorAll(":scope > .tathabbut-notice").forEach((notice) => {
+      notice.setAttribute("lang", lang);
+      const ajrSource = notice.querySelector(".tathabbut-ajr-source");
+      if (ajrSource !== null) {
+        ajrSource.textContent = settings.language === "ar" ? "أجر لا ينقطع" : "Ajr Layanqate3";
+      } else {
+        notice.textContent = strings.noticeHidden + " " + strings.noticeSupport;
+      }
+    });
+    target.querySelectorAll(":scope > .tathabbut-feedback").forEach((feedback) => {
+      feedback.setAttribute("lang", lang);
+      feedback.setAttribute("aria-label", strings.feedbackAria);
+      const prompt = feedback.querySelector(".tathabbut-feedback-prompt");
+      if (prompt !== null) prompt.textContent = strings.feedbackPrompt;
+      feedback.querySelectorAll<HTMLButtonElement>(".tathabbut-feedback-btn").forEach((button) => {
+        const label = button.dataset.verdict === "wrong" ? strings.feedbackWrong : strings.feedbackCorrect;
+        button.textContent = label;
+        button.setAttribute("aria-label", label);
+      });
+      const saved = feedback.querySelector(".tathabbut-feedback-saved");
+      if (saved !== null) saved.textContent = strings.feedbackSaved;
+      const failed = feedback.querySelector(".tathabbut-feedback-failed");
+      if (failed !== null) failed.textContent = strings.feedbackFailed;
+    });
+  });
+  document.querySelectorAll(".tathabbut-rehide").forEach((button) => {
+    button.textContent = strings.rehideLabel;
+    button.setAttribute("aria-label", strings.rehideLabel);
+  });
 }
 
 async function loadSettings(): Promise<void> {
@@ -1559,6 +1728,7 @@ async function loadSettings(): Promise<void> {
   // started load may apply; stale responses are dropped after every await.
   const seq = ++settingsLoadSeq;
   let storedDebug: unknown = false;
+  let nextSettings: UserSettings | undefined;
   try {
     const stored = await chrome.storage.sync.get("tathabbutSettings");
     // A load that started before teardown must not apply after it: bail out
@@ -1584,7 +1754,7 @@ async function loadSettings(): Promise<void> {
     if (seq !== settingsLoadSeq) return;
     const candidate = stored.tathabbutSettings as Partial<UserSettings> | undefined;
     if (candidate && typeof candidate === "object") {
-      settings = {
+      nextSettings = {
         enabled: typeof candidate.enabled === "boolean" ? candidate.enabled : DEFAULT_SETTINGS.enabled,
         enabledCategories: Array.isArray(candidate.enabledCategories)
           ? candidate.enabledCategories.filter((item): item is UserSettings["enabledCategories"][number] =>
@@ -1599,29 +1769,62 @@ async function loadSettings(): Promise<void> {
         hideNoise: typeof candidate.hideNoise === "boolean" ? candidate.hideNoise : DEFAULT_SETTINGS.hideNoise,
         customBlockedTerms: normalizeCustomBlockedTerms(candidate.customBlockedTerms)
       };
-      if (settings.replaceWithAjr) {
-        void prefetchAjrPool();
-      }
     } else {
-      settings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories], customBlockedTerms: [] };
+      nextSettings = { ...DEFAULT_SETTINGS, enabledCategories: [...DEFAULT_SETTINGS.enabledCategories], customBlockedTerms: [] };
     }
   } catch {
     if (disposed) {
       lifecycleGuard("loadSettings-error-after-dispose");
       return;
     }
-    // Keep safe local defaults if extension storage is unavailable.
+    // A failed read keeps whatever settings are already in force (the
+    // defaults before the first successful read) and reports it. It must
+    // not fall through to the reveal-and-rescan path: a transient storage
+    // error is not a settings change and must not cancel manual reveals.
     stats.settingsOk = false;
+    if (settingsReady) {
+      void persistStatus(true);
+      return;
+    }
+    // First read failed: open the gate on the defaults below.
   }
 
-  // Final guard before the settings-version bump, reveal loop, and scan,
-  // so a torn-down instance never mutates the page or schedules work.
+  // Final guard before applying, so a torn-down instance never mutates the
+  // page or schedules work.
   if (disposed) {
     lifecycleGuard("loadSettings-before-apply");
     return;
   }
   if (seq !== settingsLoadSeq) return;
   debugEnabled = storedDebug === true || readLocalDebugFlag();
+
+  if (nextSettings !== undefined) {
+    // A successful read clears an earlier failure; settingsOk used to latch
+    // false forever after the first storage error.
+    stats.settingsOk = true;
+    const filteringChanged = !settingsReady || filteringSettingsChanged(settings, nextSettings);
+    settings = nextSettings;
+    if (settings.replaceWithAjr) {
+      void prefetchAjrPool();
+    }
+    if (!filteringChanged) {
+      // Language/diagnostics-only change: decisions and manual reveals stand,
+      // existing controls are re-labelled in place, and no rescan runs.
+      settingsReady = true;
+      relabelHiddenPresentations();
+      debugLog("settings", {
+        enabled: settings.enabled,
+        enabledCategories: [...settings.enabledCategories],
+        threshold: settings.threshold,
+        mode: "local",
+        filteringChanged: false
+      });
+      void persistStatus(true);
+      return;
+    }
+  }
+
+  settingsReady = true;
   void persistStatus(true);
 
   settingsVersion += 1;
@@ -1631,9 +1834,9 @@ async function loadSettings(): Promise<void> {
     threshold: settings.threshold,
     mode: "local"
   });
-  // A settings reload invalidates manual reveals. Drop both hidden presentations
-  // and any sibling re-hide controls so nothing is left pointing at a target
-  // whose language or filtering rules just changed.
+  // A filtering-settings change invalidates manual reveals. Drop both hidden
+  // presentations and any sibling re-hide controls so nothing is left
+  // pointing at a target whose filtering rules just changed.
   document.querySelectorAll(".tathabbut-rehide").forEach((control) => control.remove());
   document.querySelectorAll("." + HIDDEN_CLASS).forEach((element) => reveal(element, "settings-change"));
   scan();
@@ -1662,6 +1865,15 @@ export function dispose(): void {
   if (disposed) return;
   disposed = true;
   cancelQueueRetry();
+  if (statusTrailingTimer !== undefined) {
+    window.clearTimeout(statusTrailingTimer);
+    statusTrailingTimer = undefined;
+  }
+  if (mutationTimer !== undefined) {
+    window.clearTimeout(mutationTimer);
+    mutationTimer = undefined;
+  }
+  pendingMutationRecords = [];
   if (progressTimer !== undefined) {
     window.clearTimeout(progressTimer);
     progressTimer = undefined;
@@ -1697,7 +1909,13 @@ function handlePageHide(event: PageTransitionEvent): void {
 observer.observe(document.documentElement, {
   childList: true,
   subtree: true,
-  characterData: true
+  characterData: true,
+  // Restricted to the attributes that decide whether a unit exists or is
+  // suppressed. Anything wider (class, style, aria-label) fires constantly
+  // on a live feed and would drown discovery; our own presentation writes
+  // touch none of these, so this cannot feedback-loop.
+  attributes: true,
+  attributeFilter: ["aria-hidden", "hidden", "role", "contenteditable"]
 });
 lifecycleLog("observer:observe");
 

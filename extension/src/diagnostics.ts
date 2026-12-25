@@ -230,6 +230,6 @@ export function statusViewModel(
         ? (lang === "ar" ? "مفعّل" : "on")
         : (lang === "ar" ? "مغلق" : "off")) + " · " + snapshot.categories +
         (lang === "ar" ? " فئات · العتبة " : " categories · threshold ") + snapshot.threshold
-      : (lang === "ar" ? "الافتراضيات (تعذرت قراءة التخزين)" : "defaults (storage read failed)")
+      : (lang === "ar" ? "تعذرت قراءة التخزين (بقيت الإعدادات السابقة)" : "storage read failed (previous settings kept)")
   };
 }
