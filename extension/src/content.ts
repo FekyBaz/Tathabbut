@@ -41,7 +41,7 @@ const SUPPRESSED_CONTEXTS: ReadonlyArray<readonly [string, string]> = [
 // with it. This is a hard rule rather than a heuristic: the cost of getting it
 // wrong is the user's own words disappearing while they type them.
 const COMPOSER_SELECTOR =
-  'textarea, input:not([type="hidden"]):not([type="button"]):not([type="submit"]), [contenteditable], [role="textbox"], [role="combobox"]';
+  'textarea, input:not([type="hidden"]):not([type="button"]):not([type="submit"]), [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]';
 
 function isComposer(element: Element): boolean {
   return element.matches(COMPOSER_SELECTOR) || element.closest(COMPOSER_SELECTOR) !== null;
