@@ -237,7 +237,8 @@ public final class MainActivity extends Activity implements DumpRequest.Listener
     }
 
     private static String describeThreshold(float value) {
-        String band = value <= 0.70f ? "حساس (بيحجب أقل)" : value >= 0.90f ? "صارم (بيحجب أكتر)" : "متوازن";
+        // Lower threshold = weaker evidence still hides = more sensitive.
+        String band = value <= 0.70f ? "حساس (بيحجب أكتر)" : value >= 0.90f ? "صارم (بيحجب أقل)" : "متوازن";
         return String.format(Locale.US, "%s · العتبة %.2f", band, value);
     }
 
