@@ -124,7 +124,13 @@ const SPACED_LETTER_WORDS: readonly string[] = [
   "متخلف", "متخلفه", "متخلفة", "شرموطه", "شرموطة", "متناك", "عبيط",
   "غبي", "حمار", "فاشل", "اهبل", "هبل", "تافه", "حقير", "جاهل", "كلب",
   "حيوان", "بهيم", "قذر", "وسخ", "زبال", "واطي", "سافل", "عرص", "خول",
-  "يا", "كسمك", "كسام", "واطي"
+  "يا", "كسمك", "كسام", "واطي",
+  // The bare forms of the severe profanity vocabulary. Without them a comment
+  // can spell the worst words past the filter with spaces («ك س م»), while the
+  // milder words in this list are already covered: the dictionary carried
+  // «كسمك» but not «كسم», and «شرموطه» but not «شرموط».
+  "كسم", "شرموط", "قحبه", "قحبة", "لبو", "عاهر", "داعر", "زاني", "معرص", "ديوث",
+  "منيوك", "خرا", "بضان"
 ].sort((a, b) => b.length - a.length);
 
 function resegmentSpacedLetters(joined: string): string {
@@ -481,7 +487,13 @@ const patterns: Record<Category, RegExp[]> = {
     // vocabulary. Appended to preserve IDs. Optional plural s is morphology,
     // not a new insult; negation/attribution are handled structurally.
     /\b(?:they(?:'re| are)|he\s+was|she\s+was|they\s+were)\s+(?:(?:such\s+(?:a|an)\s+)|(?:(?:a|an)\s+)?(?:complete|total)\s+|(?:(?:a|an)\s+)?)?(?:idiot|idiots|moron|morons|loser|losers|stupid|dumb|worthless|pathetic|clown|clowns|asshole|assholes|bastard|bastards|piece of (?:shit|trash)|waste of space)\b/i,
-    ...EGYPTIAN_ARABIC_PROFANITY_PATTERNS
+    ...EGYPTIAN_ARABIC_PROFANITY_PATTERNS,
+    // V17: an accusation of lying or theft aimed at a person by pronoun. The
+    // pronoun is the target, exactly as in the V8 third-person rules; the
+    // words on their own («كذاب» in a headline, «حرامي» in a story) stay
+    // allowed. Measured cost: 1 false positive in 70,633 Tatoeba sentences
+    // («إنت حرامي يا توم»), 2 real catches in the labelled Egyptian corpus.
+    /(?<!\p{L})(?<!(?:مش|موش|ليس|ليست|غير)\s+)(?:انت|انتي|انتوا|انتم|هو|هي|ده|دا|دي)\s+(?:كذاب|كذبه|كذابة|حرامي|حراميه|حرامية)(?!\p{L})/u
   ],
   hate: [
     /\b(?:all|every) (?:members of )?(?:group) are (?:vermin|subhuman)\b/i,
@@ -587,7 +599,8 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "harassment.arabizi-second-person-insult",
     "harassment.arabizi-third-person-insult",
     "harassment.en-plural-past-insult",
-    ...EGYPTIAN_ARABIC_PROFANITY_RULE_IDS
+    ...EGYPTIAN_ARABIC_PROFANITY_RULE_IDS,
+    "harassment.ar-targeted-liar-thief"
   ],
   hate: [
     "hate.placeholder-group",
