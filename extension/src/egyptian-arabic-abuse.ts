@@ -324,7 +324,7 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   // attached pronoun forms (انك/انكي/انكم/انه/انها/انهم) carry the same
   // insult as انت: «برغم انك عبيط جدا» went through untouched while
   // «انت عبيط» hid.
-  new RegExp(`${WORD_START}${AR_NEGATION}(?:و|ف)?(?:انت|انتي|انتو|انتوا|انتم|انك|انكي|انكم|انه|انها|انهم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
+  new RegExp(`${WORD_START}${AR_NEGATION}(?:و|ف)?(?:انت|انتي|انتو|انتوا|انتم|انك|انكي|انكم)\\s+(?:${TARGETED_EGYPTIAN_INSULTS}|قواد)${WORD_END}`, "u"),
   // 6. Third-person Egyptian insults (with negation guard)
   new RegExp(`${WORD_START}${AR_NEGATION}(?:و|ف)?(?:هو|هي|هم|هما)\\s+(?:${TARGETED_EGYPTIAN_INSULTS_THIRD})${WORD_END}`, "u"),
   // 7. Standalone or demonstrative/nominal Egyptian Arabic put-downs (ساذج، جهل، خروف، فاشل ادج، الفشل بنفسه، قمة الفشل)
