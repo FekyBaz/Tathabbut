@@ -210,6 +210,42 @@
       "id": "persian-kaf-kasmak",
       "note": "Persian kaf (U+06A9) folds onto Arabic kaf, so كسمك written with Persian letters still matches.",
       "text": "\u06a9سم\u06a9"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "adjectival-quoted",
+      "note": "Reported speech: somebody else's insult, and the adjectival rule's quote guard must keep it visible on both surfaces.",
+      "text": "واحد قالي دينك مقرف وانا زعلت من الكلام ده"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "adjectival-question",
+      "note": "A question with a negative answer: the question-mark guard must keep it visible on both surfaces.",
+      "text": "هو دينك مقرف؟ لا طبعا"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "adjectival-negated",
+      "note": "Negation before the adjective: the negation guard must keep it visible, and the negation slot is part of the pattern.",
+      "text": "دينك مش مقرف بالعكس"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-quoted-then-direct",
+      "note": "The writer quotes an insult and then aims one: the guard must judge every match, not just the first, on both surfaces.",
+      "text": "هو دينك مقرف؟ لا، دينك مقرف فعلا"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-feminine",
+      "note": "Feminine adjective: the ending wraps the whole list, not the last alternative.",
+      "text": "امك قذرة"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-pronoun",
+      "note": "Adjective plus pointing pronoun, the labelled field miss.",
+      "text": "نتن ياهو"
     }
   ]
 }
