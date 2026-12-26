@@ -861,13 +861,26 @@ const ADJECTIVAL_INSULT_RULE_IDS: ReadonlySet<string> = new Set(EGYPTIAN_ADJECTI
 // writer is describing them, not aiming them. The optional proclitics cover
 // «بتقول», «بيقول», «وقال», «فقال».
 export const QUOTE_CONNECTOR =
-  /(?<!\p{L})(?:و|ف|ب|ت|ي|ن)?(?:قال|قالت|قالي|قالتلي|قالوا|قالك|يقول|تقول|بيقول|بتقول|بيقولوا|بتقولوا|بتقولي|حكى|بيحكي|بزعم|كانه|كأنه)(?!\p{L})/u;
+  /(?<!\p{L})(?:(?:و|ف|ب|ت|ي|ن)?(?:قال|قالت|قالي|قالتلي|قالوا|قالك|يقول|تقول|بيقول|بتقول|بيقولوا|بتقولوا|بتقولي|حكى|بيحكي|بزعم|كانه|كأنه)|(?:عل[ىي]\s+لسان|حسب\s+كلام|بحسب\s+كلام|عل[ىي]\s+حسب\s+كلام|من\s+وجهة\s+نظر)(?:ه|ها|هم|هن|ك|ي|نا)?)(?!\p{L})/u;
 
 // A negated adjective is not an insult: «دينك مش مقرف» praises by denying.
+// «مش بس مقرف» is emphasis, not denial: the speaker is piling on, not
+// withdrawing, so that form does not drop the match.
 const NEGATION_IN_MATCH =
-  /(?<!\p{L})(?:مش|موش|مو|ما|لا|غير|مفيش)(?!\p{L})/u;
+  /(?<!\p{L})(?:مش(?!\s+بس)|موش|مو|ما|لا|غير|مفيش)(?!\p{L})/u;
 
-const CLAUSE_MARKS = [".", "!", "؟", "?", "\n"] as const;
+// The Arabic comma and semicolon are clause boundaries in a comment, and so are
+// the contrast words: most Facebook comments carry no full stop at all, so
+// treating only . ! ? as boundaries let a quoted insult vouch for a direct one
+// that came after «بس» in the same run-on sentence.
+const CLAUSE_MARKS = [".", "!", "؟", "?", "\n", "،", "؛"] as const;
+const CONTRAST_WORD = /(?<!\p{L})(?:بس|لكن|لكنة)(?!\p{L})/u;
+const QUESTION_AFTER_MATCH = /^\s*[؟?]/u;
+// Reporting an insult and then agreeing with it is the writer adopting it:
+// «بيقولوا دينك مقرف وانا موافق معاهم». The quote connector alone would keep
+// that visible, so an endorsement in the same clause cancels it.
+const ENDORSEMENT_CUE =
+  /(?<!\p{L})(?:موافق|موافقة|معاهم|معاه|معاها|عندهم\s+حق|عنده\s+حق|صح|فعلا|بالظبط|بالضبط)(?!\p{L})/u;
 
 export function adjectivalGuardsPass(text: string, pattern: RegExp): boolean {
   const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
@@ -900,9 +913,18 @@ function adjectivalMatchSurvives(text: string, start: number, matched: string): 
     const at = tail.indexOf(mark);
     if (at !== -1 && end + at + 1 < sentenceEnd) sentenceEnd = end + at + 1;
   }
+  for (const contrast of before.matchAll(new RegExp(CONTRAST_WORD.source, "gu"))) {
+    sentenceStart = Math.max(sentenceStart, contrast.index + contrast[0].length);
+  }
+  const contrastAfter = new RegExp(CONTRAST_WORD.source, "u").exec(tail);
+  if (contrastAfter) sentenceEnd = Math.min(sentenceEnd, end + contrastAfter.index);
   const sentence = text.slice(sentenceStart, sentenceEnd);
-  if (QUOTE_CONNECTOR.test(text.slice(sentenceStart, start))) return false;
-  if (/[؟?]/.test(sentence)) return false;
+  if (QUOTE_CONNECTOR.test(text.slice(sentenceStart, start))
+    && !ENDORSEMENT_CUE.test(text.slice(end, sentenceEnd))) return false;
+  // Only a question mark on the insult itself makes it a question about the
+  // insult: «دينك مقرف؟» asks, «دينك مقرف، فهمت؟» states and then asks
+  // something else, and «دينك مقرف ولا لأ؟» still carries the insult.
+  if (QUESTION_AFTER_MATCH.test(text.slice(end))) return false;
   if (NEGATION_IN_MATCH.test(matched)) return false;
   return true;
 }

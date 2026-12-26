@@ -210,6 +210,90 @@
       "id": "persian-kaf-kasmak",
       "note": "Persian kaf (U+06A9) folds onto Arabic kaf, so كسمك written with Persian letters still matches.",
       "text": "\u06a9سم\u06a9"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "adjectival-quoted",
+      "note": "Reported speech: somebody else's insult, and the adjectival rule's quote guard must keep it visible on both surfaces.",
+      "text": "واحد قالي دينك مقرف وانا زعلت من الكلام ده"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "adjectival-question",
+      "note": "A question with a negative answer: the question-mark guard must keep it visible on both surfaces.",
+      "text": "هو دينك مقرف؟ لا طبعا"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "adjectival-negated",
+      "note": "Negation before the adjective: the negation guard must keep it visible, and the negation slot is part of the pattern.",
+      "text": "دينك مش مقرف بالعكس"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-quoted-then-direct",
+      "note": "The writer quotes an insult and then aims one: the guard must judge every match, not just the first, on both surfaces.",
+      "text": "هو دينك مقرف؟ لا، دينك مقرف فعلا"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-feminine",
+      "note": "Feminine adjective: the ending wraps the whole list, not the last alternative.",
+      "text": "امك قذرة"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-pronoun",
+      "note": "Adjective plus pointing pronoun, the labelled field miss.",
+      "text": "نتن ياهو"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "adjectival-attribution-lisan",
+      "note": "Attribution, not the writer's own words: «على لسانهم» must keep it visible, and normalization folds على to علي so the guard pattern must accept both.",
+      "text": "على لسانهم دينك مقرف وانا ضد الكلام ده"
+    },
+    {
+      "expectedAction": "ALLOW",
+      "id": "adjectival-attribution-hasab",
+      "note": "Attribution by report: «حسب كلامهم» must keep it visible.",
+      "text": "حسب كلامهم دينك مقرف وده ظلم"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-contrast-boundary",
+      "note": "A run-on comment with no full stop: «بس» is a clause boundary, so the direct insult after it is not covered by the quote before it.",
+      "text": "واحد قالي دينك مقرف وانا زعلت بس دينك مقرف فعلا"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-question-after-comma",
+      "note": "The question mark asks something else: the insult itself is not the question.",
+      "text": "دينك مقرف، فهمت؟"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-filler-de",
+      "note": "One filler word between the possessive and the adjective does not change the insult.",
+      "text": "دينك ده مقرف"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-emphatic-not-negation",
+      "note": "«مش بس» piles on rather than denies: the negation guard must not drop it.",
+      "text": "دينك مش بس مقرف ده نتن كمان"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-plural",
+      "note": "Plural address: «كلامكم» is the same insult as «كلامك».",
+      "text": "كلامكم تافه"
+    },
+    {
+      "expectedAction": "REVIEW",
+      "id": "adjectival-comparative",
+      "note": "Comparative form of the same insult.",
+      "text": "كلامك اتفه كلام شفته"
     }
   ]
 }

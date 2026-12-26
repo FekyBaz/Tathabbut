@@ -417,17 +417,36 @@ const INSULT_ADJECTIVE_ROOTS = [
 // The ending has to be grouped around the whole list. Appending it to the joined
 // string bound it to the last alternative only, so «امك قذرة» and «تربيتك فاشلة»
 // passed while «اخلاقك خسيسة» matched - a review finding, fixed here.
-const INSULT_ADJECTIVES = `(?:${INSULT_ADJECTIVE_ROOTS.join("|")})[هة]?`;
+// The comparative is the same insult with more force: «كلامك اتفه كلام شفته»,
+// «دينك اقرف دين». It is a separate closed list because the comparative stem
+// differs from the positive one.
+const INSULT_COMPARATIVE_ROOTS = [
+  "اتفه", "اقرف", "اوحش", "اوسخ", "احقر", "اغبي", "اسفل", "ارخص", "ابشع", "اقذر", "اخس"
+];
+const INSULT_ADJECTIVES =
+  `(?:${INSULT_ADJECTIVE_ROOTS.join("|")}|${INSULT_COMPARATIVE_ROOTS.join("|")})[هة]?`;
 
 // An optional negation slot is part of each pattern on purpose: «دينك مش مقرف»
 // matches the shape and is then dropped by the negation guard, so the guard is
 // exercised by the text rather than assumed to be unreachable.
 const INSULT_NEGATION_SLOT = "(?:\\s+(?:مش|موش|مو|ما|لا|غير|مفيش))?";
+// One word can sit between the possessive and the adjective without changing
+// what the sentence is: «دينك ده مقرف», «كلامك كله مقرف», «كلامك بجد مقرف».
+// «بس» is in the list for «مش بس مقرف», which is emphasis, not denial - the
+// negation guard knows that form and does not drop it.
+const INSULT_FILLER = "(?:\\s+(?:ده|دي|كله|كلها|بجد|جدا|فعلا|خالص|اوي|الصراحة|بصراحة|بس))?";
 // The definite article on the adjective is how the belief shape is written:
 // «دينك المقرف», «لدينك المقرف».
-const INSULT_ADJECTIVE_TAIL = `${INSULT_NEGATION_SLOT}\\s+(?:ال)?(?:${INSULT_ADJECTIVES})`;
-const PERSONAL_POSSESSIVES = "(?:و|ل|ب|ف|ك)?(?:كلامك|شكلك|عقلك|اخلاقك|اصلك|تربيتك|ابوك|امك)";
-const BELIEF_POSSESSIVES = "(?:و|ل|ب|ف|ك)?(?:دينك|ربك)";
+const INSULT_ADJECTIVE_TAIL = `${INSULT_NEGATION_SLOT}${INSULT_FILLER}\\s+(?:ال)?(?:${INSULT_ADJECTIVES})`;
+// Singular, feminine-address and plural forms all appear in the same argument:
+// «رأيك تافه», «اخلاقكي وسخة», «كلامكم تافه», and the absent third person
+// «كلامها تافه وشكلها مقرف». The plural was a documented gap until a review
+// showed how ordinary it is in a comment thread.
+const PERSONAL_POSSESSIVES =
+  "(?:و|ل|ب|ف|ك)?(?:كلامك|شكلك|عقلك|اخلاقك|اصلك|تربيتك|ابوك|امك|رايك|تعليقك|وشك|صورتك" +
+  "|كلامكي|شكلكي|اخلاقكي|رايكي|كلامكم|شكلكم|اخلاقكم|رايكم|اصلكم|تربيتكم|كلامكن|اخلاقكن" +
+  "|كلامها|شكلها|اخلاقها|رايها|كلامه|شكله|اخلاقه|رايه)";
+const BELIEF_POSSESSIVES = "(?:و|ل|ب|ف|ك)?(?:دينك|ربك|دينكي|دينكم|دينكن|دينها|دينه|ربه|ربها)";
 const OTHER_THAN_YOU = "غيرك";
 // T5: the adjective followed by the demonstrative pronoun people point with -
 // «نتن ياهو». The pronoun carries the person; the adjective alone does not.

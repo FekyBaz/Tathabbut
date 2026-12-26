@@ -214,6 +214,91 @@ public final class Classifier implements Decider {
             "harassment.ar-eg-familial-slur-attached",
             "harassment.ar-eg-curse-target"));
 
+    /**
+     * Port of {@code adjectivalGuardsPass} in policy.ts. The four adjectival insult rules are
+     * REVIEW-only, and these three guards decide whether a match reaches REVIEW at all: a quote
+     * connector earlier in the sentence, a question mark in the clause, and a negation before the
+     * adjective. Every match is judged, not just the first, so a comment that reports one insult
+     * and then aims its own still reviews. Without this port the same comment would review on
+     * Android and stay visible in the extension.
+     */
+    private static final Set<String> ADJECTIVAL_RULE_IDS = new HashSet<>(Arrays.asList(
+            "harassment.ar-eg-adjectival-possessive",
+            "harassment.ar-eg-adjectival-belief",
+            "harassment.ar-eg-adjectival-other-than-you",
+            "harassment.ar-eg-adjectival-pronoun"));
+    private static final Pattern ADJECTIVAL_QUOTE_CONNECTOR = Pattern.compile(
+            "(?<!\\p{L})(?:(?:و|ف|ب|ت|ي|ن)?(?:قال|قالت|قالي|قالتلي|قالوا|قالك|يقول|تقول|بيقول|بتقول"
+                    + "|بيقولوا|بتقولوا|بتقولي|حكى|بيحكي|بزعم|كانه|كأنه)"
+                    + "|(?:عل[ىي]\\s+لسان|حسب\\s+كلام|بحسب\\s+كلام|عل[ىي]\\s+حسب\\s+كلام"
+                    + "|من\\s+وجهة\\s+نظر)(?:ه|ها|هم|هن|ك|ي|نا)?)(?!\\p{L})");
+    private static final Pattern ADJECTIVAL_NEGATION = Pattern.compile(
+            "(?<!\\p{L})(?:مش(?!\\s+بس)|موش|مو|ما|لا|غير|مفيش)(?!\\p{L})");
+    private static final Pattern ADJECTIVAL_QUESTION_AFTER = Pattern.compile("^\\s*[؟?]");
+    private static final Pattern ADJECTIVAL_CONTRAST =
+            Pattern.compile("(?<!\\p{L})(?:بس|لكن|لكنة)(?!\\p{L})");
+    private static final Pattern ADJECTIVAL_ENDORSEMENT = Pattern.compile(
+            "(?<!\\p{L})(?:موافق|موافقة|معاهم|معاه|معاها|عندهم\\s+حق|عنده\\s+حق|صح|فعلا"
+                    + "|بالظبط|بالضبط)(?!\\p{L})");
+    private static final char[] CLAUSE_MARKS = {'.', '!', '؟', '?', '\n', '،', '؛'};
+
+    private static boolean adjectivalGuardsPass(String text, Pattern pattern) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        Matcher matcher = pattern.matcher(text);
+        while (matcher.find()) {
+            if (matcher.group().isEmpty()) {
+                continue;
+            }
+            if (adjectivalMatchSurvives(text, matcher.start(), matcher.group())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean adjectivalMatchSurvives(String text, int start, String matched) {
+        int end = start + matched.length();
+        int sentenceStart = 0;
+        for (char mark : CLAUSE_MARKS) {
+            int at = text.lastIndexOf(mark, start - 1);
+            if (at + 1 > sentenceStart) {
+                sentenceStart = at + 1;
+            }
+        }
+        Matcher contrastBefore = ADJECTIVAL_CONTRAST.matcher(text.substring(0, start));
+        while (contrastBefore.find()) {
+            if (contrastBefore.end() > sentenceStart) {
+                sentenceStart = contrastBefore.end();
+            }
+        }
+        int sentenceEnd = text.length();
+        for (char mark : CLAUSE_MARKS) {
+            int at = text.indexOf(mark, end);
+            if (at != -1 && at + 1 < sentenceEnd) {
+                sentenceEnd = at + 1;
+            }
+        }
+        Matcher contrastAfter = ADJECTIVAL_CONTRAST.matcher(text.substring(end));
+        if (contrastAfter.find()) {
+            sentenceEnd = Math.min(sentenceEnd, end + contrastAfter.start());
+        }
+        String after = text.substring(end);
+        String clauseTail = text.substring(end, Math.max(end, sentenceEnd));
+        if (ADJECTIVAL_QUOTE_CONNECTOR.matcher(text.substring(sentenceStart, start)).find()
+                && !ADJECTIVAL_ENDORSEMENT.matcher(clauseTail).find()) {
+            return false;
+        }
+        if (ADJECTIVAL_QUESTION_AFTER.matcher(after).find()) {
+            return false;
+        }
+        if (ADJECTIVAL_NEGATION.matcher(matched).find()) {
+            return false;
+        }
+        return true;
+    }
+
     private static final Set<String> MOCKERY_LETTERS = new HashSet<>(Arrays.asList("خ"));
     private static final Pattern LETTERS_ONLY = Pattern.compile("^\\p{L}+$");
     private static final Pattern PUNCT_ONLY = Pattern.compile("^[\\p{P}\\p{S}]+$");
@@ -366,6 +451,10 @@ public final class Classifier implements Decider {
                 // is not mockery, however it is punctuated.
                 if (RulesData.MOCKERY_KHA_RULE_ID.equals(rule.ruleId)
                         && (text == null || !MOCKERY_KHA_RUN.matcher(text).find())) {
+                    continue;
+                }
+                if (ADJECTIVAL_RULE_IDS.contains(rule.ruleId)
+                        && !adjectivalGuardsPass(matchText, rule.pattern)) {
                     continue;
                 }
                 boolean explicitAddressee = "harassment".equals(category)
