@@ -1,13 +1,13 @@
 {
   "note": "Recorded by tools/external-corpus-canary.mjs. Re-record only together with the manifest hash, in one commit.",
-  "recorded_at": "2026-12-24",
+  "recorded_at": "2026-12-26",
   "counts": {
     "arz": {
-      "sentences": 1613,
+      "sentences": 1615,
       "hidden": 7
     },
     "ara": {
-      "sentences": 69020,
+      "sentences": 69029,
       "hidden": 95
     }
   },
@@ -51,7 +51,8 @@
       "lang": "arz",
       "text": "إنت حرامي يا توم.",
       "ruleIds": [
-        "harassment.ar-eg-second-person-insult"
+        "harassment.ar-eg-second-person-insult",
+        "harassment.ar-targeted-liar-thief"
       ]
     },
     {

@@ -54,13 +54,22 @@ async function sentencesFor(source) {
   const raw = fs.readFileSync(cached);
   const sha = crypto.createHash('sha256').update(raw).digest('hex');
   if (source.sha256 && source.sha256 !== sha) {
-    fail(
-      `the ${source.lang} corpus has changed since the baseline was recorded.\n` +
-        `  recorded sha256: ${source.sha256}\n  downloaded:      ${sha}\n` +
-        `Tatoeba regenerates its dumps, so this is expected over time and is not a rule failure.\n` +
-        `Refresh deliberately: delete ${cached}, re-run with --write-baseline, and commit the new\n` +
-        `manifest hash and baseline together, so the diff says what the corpus change did.`
-    );
+    if (writeBaseline) {
+      // Re-recording is the only path that may accept a moved corpus, and it
+      // takes the hash and the baseline together, in one commit.
+      console.log(`${source.lang}: corpus moved ${source.sha256} -> ${sha} (re-recording)`);
+      source.sha256 = sha;
+    } else {
+      fail(
+        `the ${source.lang} corpus has changed since the baseline was recorded.\n` +
+          `  recorded sha256: ${source.sha256}\n  downloaded:      ${sha}\n` +
+          `Tatoeba regenerates its dumps, so this is expected over time and is not a rule failure.\n` +
+          `What a reviewer does with this: decide whether the drift is upstream noise or a real change\n` +
+          `in what the extension would hide, then re-record deliberately - delete ${cached}, re-run with\n` +
+          `--write-baseline, and commit the new manifest hash and baseline together with the reason, so\n` +
+          `the diff says what the corpus change did instead of burying it in someone else's change.`
+      );
+    }
   }
   const text = execFileSync('bunzip2', ['-c', cached], { maxBuffer: 1 << 30 }).toString('utf8');
   return text

@@ -7,9 +7,9 @@
       "name": "Tatoeba Egyptian Arabic sentences",
       "url": "https://downloads.tatoeba.org/exports/per_language/arz/arz_sentences.tsv.bz2",
       "licence": "CC-BY 2.0 FR (Tatoeba sentence contributors)",
-      "downloaded_at": "2026-12-23",
-      "sha256": "aeb5a90de97e9437d3e44f88f671853412af4fd30775f75bc62cd1294f141325",
-      "sentences": 1613,
+      "downloaded_at": "2026-12-26",
+      "sha256": "4399fdb69816d173a0747bf662aa38113e19191db0f5ae66dfa8d07bfc984e85",
+      "sentences": 1615,
       "selection": "every line of the dump, text column (3rd), unmodified"
     },
     {
@@ -17,9 +17,9 @@
       "name": "Tatoeba Arabic sentences",
       "url": "https://downloads.tatoeba.org/exports/per_language/ara/ara_sentences.tsv.bz2",
       "licence": "CC-BY 2.0 FR (Tatoeba sentence contributors)",
-      "downloaded_at": "2026-12-23",
-      "sha256": "875c7a343c771c402f8fec3998483523299cf00bcb1ad66392992c5a2e4055d9",
-      "sentences": 69020,
+      "downloaded_at": "2026-12-26",
+      "sha256": "cf6c494f11ddac8fa6d2156cf5c8af8e6e211a1be445f55d66c5dff1b5660fb2",
+      "sentences": 69029,
       "selection": "every line of the dump, text column (3rd), unmodified"
     }
   ]
