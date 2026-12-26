@@ -388,6 +388,72 @@ export const EGYPTIAN_ARABIC_PROFANITY_PATTERNS: readonly RegExp[] = [
   )
 ];
 
+
+// ---------------------------------------------------------------------------
+// Adjectival and predicative insults (batch 4, REVIEW only).
+//
+// The field session behind these rules found that every true positive fired on
+// a vocative («يا علق», «يا أبو جهل») and every miss was an insult adjective
+// aimed at a person with no يا and no profanity token: «كلامك مقرف ليه كده»,
+// «دا بالنسبه لدينك المقرف». Three person-anchored shapes, a closed adjective
+// list, and REVIEW only: the same sentences carry quoted speech and rhetorical
+// questions, so no match from these rules may hide on its own.
+//
+// The three guards that make that safe live in `policy.ts` - a quote connector
+// earlier in the sentence, a question mark in the clause, and a negation
+// before the adjective - and are applied to every match these rules produce.
+// The bare second-person shape («انت مقرف») is deliberately absent: the
+// existing second-person insult rule already hides it, and two rules for one
+// shape drift apart.
+// Each adjective takes the feminine ending: «امك قذرة» and «تربيتك فاشلة» are
+// the same insult as «ابوك وسخ», and leaving the ending out covered only the
+// masculine half of the list. «دنيء» changes its seat hamza before the ending,
+// so it carries both spellings.
+const INSULT_ADJECTIVE_ROOTS = [
+  "مقرف", "تافه", "نتن", "وسخ", "حقير", "غبي", "اهبل", "عبيط", "سافل", "وقح",
+  "قذر", "زفت", "خايب", "فاشل", "بليد", "رخيص", "كريه", "بشع", "دني[ءئ]", "وضيع",
+  "منحط", "خسيس"
+];
+// The ending has to be grouped around the whole list. Appending it to the joined
+// string bound it to the last alternative only, so «امك قذرة» and «تربيتك فاشلة»
+// passed while «اخلاقك خسيسة» matched - a review finding, fixed here.
+const INSULT_ADJECTIVES = `(?:${INSULT_ADJECTIVE_ROOTS.join("|")})[هة]?`;
+
+// An optional negation slot is part of each pattern on purpose: «دينك مش مقرف»
+// matches the shape and is then dropped by the negation guard, so the guard is
+// exercised by the text rather than assumed to be unreachable.
+const INSULT_NEGATION_SLOT = "(?:\\s+(?:مش|موش|مو|ما|لا|غير|مفيش))?";
+// The definite article on the adjective is how the belief shape is written:
+// «دينك المقرف», «لدينك المقرف».
+const INSULT_ADJECTIVE_TAIL = `${INSULT_NEGATION_SLOT}\\s+(?:ال)?(?:${INSULT_ADJECTIVES})`;
+const PERSONAL_POSSESSIVES = "(?:و|ل|ب|ف|ك)?(?:كلامك|شكلك|عقلك|اخلاقك|اصلك|تربيتك|ابوك|امك)";
+const BELIEF_POSSESSIVES = "(?:و|ل|ب|ف|ك)?(?:دينك|ربك)";
+const OTHER_THAN_YOU = "غيرك";
+// T5: the adjective followed by the demonstrative pronoun people point with -
+// «نتن ياهو». The pronoun carries the person; the adjective alone does not.
+const PRONOUN_ANCHOR = "(?:ياهو|ياهي|ياهما|ياه)";
+
+export const EGYPTIAN_ADJECTIVAL_INSULT_PATTERNS: readonly RegExp[] = [
+  // B1 possessive: your words / looks / mind / morals / origin / upbringing /
+  // father / mother + insult adjective.
+  new RegExp(`${WORD_START}${PERSONAL_POSSESSIVES}${INSULT_ADJECTIVE_TAIL}${WORD_END}`, "u"),
+  // B2 belief-targeted: your religion or your lord + insult adjective.
+  new RegExp(`${WORD_START}${BELIEF_POSSESSIVES}${INSULT_ADJECTIVE_TAIL}${WORD_END}`, "u"),
+  // B3 no-one-but-you: the adjective pointed at everybody except the reader
+  // («لا أحد مقرف غيرك»).
+  new RegExp(`${WORD_START}(?:${INSULT_ADJECTIVES})\\s+${OTHER_THAN_YOU}${WORD_END}`, "u"),
+  // B4 adjective + demonstrative pronoun: «نتن ياهو», the shape a field session
+  // labelled as a miss. The pronoun is what points at the person.
+  new RegExp(`${WORD_START}(?:${INSULT_ADJECTIVES})\\s+${PRONOUN_ANCHOR}${WORD_END}`, "u")
+];
+
+export const EGYPTIAN_ADJECTIVAL_INSULT_RULE_IDS: readonly string[] = [
+  "harassment.ar-eg-adjectival-possessive",
+  "harassment.ar-eg-adjectival-belief",
+  "harassment.ar-eg-adjectival-other-than-you",
+  "harassment.ar-eg-adjectival-pronoun"
+];
+
 export const EGYPTIAN_ARABIC_PROFANITY_RULE_IDS: readonly string[] = [
   "harassment.ar-eg-severe-profanity",
   "harassment.ar-eg-exclamation-alone",

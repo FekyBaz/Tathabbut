@@ -1,5 +1,7 @@
 import { DEFAULT_LANGUAGE, type Language } from "./i18n";
 import {
+  EGYPTIAN_ADJECTIVAL_INSULT_PATTERNS,
+  EGYPTIAN_ADJECTIVAL_INSULT_RULE_IDS,
   EGYPTIAN_ARABIC_PERSONAL_ABUSE_PATTERNS,
   EGYPTIAN_ARABIC_PROFANITY_PATTERNS,
   EGYPTIAN_ARABIC_PROFANITY_RULE_IDS
@@ -103,7 +105,14 @@ const CONTEXTUAL_RULE_IDS: ReadonlySet<string> = new Set([
   "hate.placeholder-group",       // placeholder word "group" does not identify an identity
   "spam.generic-promotion",       // a generic phrase can also occur in legitimate promotion
   "spam.prize-phrase-only",       // a prize phrase alone lacks solicitation/deception context
-  "harassment.ar-eg-mental-health-review" // mental-health vocabulary is descriptive without an insulting frame
+  "harassment.ar-eg-mental-health-review", // mental-health vocabulary is descriptive without an insulting frame
+  // Adjectival insults are REVIEW-only by construction: the same sentence
+  // shapes carry quoted speech and rhetorical questions (see the guards in
+  // adjectivalGuardsPass), so no match from them may hide on its own.
+  "harassment.ar-eg-adjectival-possessive",
+  "harassment.ar-eg-adjectival-belief",
+  "harassment.ar-eg-adjectival-other-than-you",
+  "harassment.ar-eg-adjectival-pronoun"
 ]);
 
 const CONTEXTUAL_RULE_REASONS: Readonly<Record<string, string>> = {
@@ -111,7 +120,11 @@ const CONTEXTUAL_RULE_REASONS: Readonly<Record<string, string>> = {
   "hate.placeholder-group": "The literal group placeholder does not identify a protected group.",
   "spam.generic-promotion": "Generic promotion wording lacks enough evidence for automatic spam hiding.",
   "spam.prize-phrase-only": "Prize wording alone does not establish deceptive or unsolicited solicitation.",
-  "harassment.ar-eg-mental-health-review": "Mental-health vocabulary is descriptive unless an insulting frame names a person."
+  "harassment.ar-eg-mental-health-review": "Mental-health vocabulary is descriptive unless an insulting frame names a person.",
+  "harassment.ar-eg-adjectival-possessive": "An insult adjective on a personal possessive is review-tier evidence, not a hide.",
+  "harassment.ar-eg-adjectival-belief": "An insult adjective on a belief possessive is review-tier evidence, not a hide.",
+  "harassment.ar-eg-adjectival-other-than-you": "An insult adjective pointed at everyone but the reader is review-tier evidence, not a hide.",
+  "harassment.ar-eg-adjectival-pronoun": "An insult adjective with a pointing pronoun is review-tier evidence, not a hide."
 };
 
 // Vocabulary used to put word boundaries back into a run of single spaced
@@ -636,6 +649,7 @@ const patterns: Record<Category, RegExp[]> = {
     // not a new insult; negation/attribution are handled structurally.
     /\b(?:they(?:'re| are)|he\s+was|she\s+was|they\s+were)\s+(?:(?:such\s+(?:a|an)\s+)|(?:(?:a|an)\s+)?(?:complete|total)\s+|(?:(?:a|an)\s+)?)?(?:idiot|idiots|moron|morons|loser|losers|stupid|dumb|worthless|pathetic|clown|clowns|asshole|assholes|bastard|bastards|piece of (?:shit|trash)|waste of space)\b/i,
     ...EGYPTIAN_ARABIC_PROFANITY_PATTERNS,
+    ...EGYPTIAN_ADJECTIVAL_INSULT_PATTERNS,
     // V17: an accusation of lying or theft aimed at a person by pronoun. The
     // pronoun is the target, exactly as in the V8 third-person rules; the
     // words on their own («كذاب» in a headline, «حرامي» in a story) stay
@@ -750,6 +764,7 @@ export const RULE_IDS: Readonly<Record<Category, readonly string[]>> = {
     "harassment.arabizi-third-person-insult",
     "harassment.en-plural-past-insult",
     ...EGYPTIAN_ARABIC_PROFANITY_RULE_IDS,
+    ...EGYPTIAN_ADJECTIVAL_INSULT_RULE_IDS,
     "harassment.ar-targeted-liar-thief"
   ],
   hate: [
@@ -832,6 +847,66 @@ export const MOCKERY_KHA_RULE_ID = "harassment.ar-eg-mockery-kha-run";
 export const MOCKERY_KHA_RUN =
   /(?<!\p{L})(?:خ{2,}|خ(?:[.\-ـ\s،؛؟!/,*|_:…'’"()\[\]{}<>«»•·\\~+=#@%&^$`;?\u064B-\u065F\u0670\u0640\u0610-\u061A\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED\u0300-\u036F\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\uFE00-\uFE0F\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\u{2600}-\u{27BF}\u{1F000}-\u{1FAFF}]+خ+)+)(?!\p{L})/u;
 
+// ---------------------------------------------------------------------------
+// Guards for the adjectival insult rules (batch 4). Each one answers a sentence
+// a 2,021-comment field corpus did not contain and that a naive adjective rule
+// hid, so the rules can only ever produce REVIEW evidence:
+//   1. quoted speech   - «واحد قالي دينك مقرف وانا زعلت»
+//   2. rhetorical question - «هو دينك مقرف؟ لا طبعا»
+//   3. explicit negation   - «دينك مش مقرف»
+// A match survives only when none of the three applies to it.
+const ADJECTIVAL_INSULT_RULE_IDS: ReadonlySet<string> = new Set(EGYPTIAN_ADJECTIVAL_INSULT_RULE_IDS);
+
+// Who is reported as saying it. A quoted insult is somebody else's words: the
+// writer is describing them, not aiming them. The optional proclitics cover
+// «بتقول», «بيقول», «وقال», «فقال».
+export const QUOTE_CONNECTOR =
+  /(?<!\p{L})(?:و|ف|ب|ت|ي|ن)?(?:قال|قالت|قالي|قالتلي|قالوا|قالك|يقول|تقول|بيقول|بتقول|بيقولوا|بتقولوا|بتقولي|حكى|بيحكي|بزعم|كانه|كأنه)(?!\p{L})/u;
+
+// A negated adjective is not an insult: «دينك مش مقرف» praises by denying.
+const NEGATION_IN_MATCH =
+  /(?<!\p{L})(?:مش|موش|مو|ما|لا|غير|مفيش)(?!\p{L})/u;
+
+const CLAUSE_MARKS = [".", "!", "؟", "?", "\n"] as const;
+
+export function adjectivalGuardsPass(text: string, pattern: RegExp): boolean {
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  const re = new RegExp(pattern.source, flags);
+  // Every match is judged, not just the first. A comment can report somebody
+  // else's insult and then aim one of its own («واحد قالي دينك مقرف وانا زعلت،
+  // بس دينك مقرف فعلا»), and a guard that stops at the quoted match would let
+  // the writer hide behind the quote.
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    if (match[0].length === 0) {
+      re.lastIndex += 1;
+      continue;
+    }
+    if (adjectivalMatchSurvives(text, match.index, match[0])) return true;
+  }
+  return false;
+}
+
+function adjectivalMatchSurvives(text: string, start: number, matched: string): boolean {
+  const end = start + matched.length;
+  const before = text.slice(0, start);
+  let sentenceStart = 0;
+  for (const mark of CLAUSE_MARKS) {
+    sentenceStart = Math.max(sentenceStart, before.lastIndexOf(mark) + 1);
+  }
+  const tail = text.slice(end);
+  let sentenceEnd = text.length;
+  for (const mark of CLAUSE_MARKS) {
+    const at = tail.indexOf(mark);
+    if (at !== -1 && end + at + 1 < sentenceEnd) sentenceEnd = end + at + 1;
+  }
+  const sentence = text.slice(sentenceStart, sentenceEnd);
+  if (QUOTE_CONNECTOR.test(text.slice(sentenceStart, start))) return false;
+  if (/[؟?]/.test(sentence)) return false;
+  if (NEGATION_IN_MATCH.test(matched)) return false;
+  return true;
+}
+
 export function classifyLocally(text: string): Classification {
   const normalized = normalizeForRules(text);
   // A bare quote with no reporting or meta context («انت غبي» on its own)
@@ -870,6 +945,9 @@ export function classifyLocally(text: string): Classification {
       const ruleId = RULE_IDS[category][index] ?? `${category}.${index + 1}`;
       // The mockery rule needs a real run in the raw text (see MOCKERY_KHA_RUN).
       if (ruleId === MOCKERY_KHA_RULE_ID && !MOCKERY_KHA_RUN.test(text)) continue;
+      // The adjectival rules carry three guards; a match that fails one is not
+      // evidence of anything and is dropped rather than downgraded.
+      if (ADJECTIVAL_INSULT_RULE_IDS.has(ruleId) && !adjectivalGuardsPass(matchText, pattern)) continue;
       const hasExplicitArabicAddressee = category === "harassment" && ruleId === "harassment.ambiguous-mockery" &&
         /(?<!\p{L})(?:و|ف)?(?:انت|انتي|انتوا|انتم)\s+/u.test(matchText);
       const hasPrizeAndPrivateSolicitation = category === "spam" && ruleId === "spam.generic-promotion" &&
