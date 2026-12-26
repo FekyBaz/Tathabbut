@@ -35,3 +35,21 @@ One hit in the field corpus is deliberate and is not counted as a false positive
 ## Where this leaves the ceiling
 
 On this corpus the rules catch 4 of 51 abuse comments — about 8% — against 22.6% on the 1,634-comment sample from 11 December. Both are real numbers on real data and they disagree, because the corpora differ: one is Facebook-style threads with directed insults, the other is football YouTube banter where the "abuse" is mostly rivalry trolling that no lexical rule can separate from ordinary teasing. That gap is the ceiling question, and it is a data question before it is a rule question.
+
+## Batch 4: adjectival insults, REVIEW only (26 Dec 2026)
+
+The field session behind this batch found every true positive firing on a vocative («يا علق», «يا أبو جهل») and every miss to be an adjective aimed at a person with no vocative and no profanity token. Four shapes ship as REVIEW-tier rules - possessive, belief-targeted, no-one-but-you, and adjective + pointing pronoun («نتن ياهو») - behind three guards: a quote connector earlier in the sentence, a question mark in the clause, and a negation before the adjective. None of them can hide: all four are in `CONTEXTUAL_RULE_IDS`, so their score is 0.70 against the 0.85 default threshold.
+
+Measured on 70,869 clean sentences (70,605 Tatoeba + 264 benign Egyptian): HIDE 91 -> 91, REVIEW 3 -> 4 - the one new REVIEW is «نتن ياهو هو مجرم حرب.», a true positive reaching the review tier. On 8,169 labelled offensive rows: HIDE 1,610 -> 1,610, three rows move to REVIEW. On 930 sentences of health/legal prose and 650 of general prose: unchanged.
+
+Review found two defects in the first version, both fixed before merge: the feminine ending was appended to the joined adjective list, so it bound to the last alternative only and «امك قذرة» / «تربيتك فاشلة» passed; and the guard read only the first match, so a comment that reported one insult and then aimed its own let the second one through untouched. Both shapes now have fixtures.
+
+The same fixtures exposed a defect that predates the batch: the second-person insult rule listed the third-person pronouns إنه، إنها، إنهم among its targets, so «إنه غبي» hid as if it had been aimed at the reader. That fix is separate (`502f1e3`); it takes the clean corpus from 101 hides to 91, all ten of them that shape, and costs nothing on the offensive corpus.
+
+## Known gaps
+
+- **Plural address is not covered by the adjectival rules.** «كلامكم تافه» and «دينكم مقرف» pass; the possessives are singular ـك only, and the plural is an ordinary shape in a Facebook argument. Adding it means a plural possessive set (ـكم/ـكن) with its own measurement, because the plural pronoun is also how people address a group they are not insulting.
+- **Android parity for the guards is open.** `RulesData.java` carries the four patterns, but `Classifier.java` has no port of `adjectivalGuardsPass`, so on Android a quoted or negated match would reach REVIEW where the extension leaves it visible. The desktop JVM parity probes do not contain a sentence that separates the two, which is why CI is green. Either port the guards or document the divergence at the call site before the rules are considered shipped on both surfaces.
+
+- **«انت نتن» does not hide.** The bare second-person shape is owned by `harassment.ar-eg-second-person-insult`, whose adjective list has no نتن, and the adjectival batch deliberately does not duplicate that shape (two rules for one shape drift apart). Closing it means editing a rule that hides, with its own measurement; it was left open on purpose on 26 Dec 2026 rather than folded into a REVIEW-only batch.
+- **A third-person statement about a person is visible by design after `502f1e3`:** «انها مقرفة» said about a woman no longer hides, while «هي مقرفة» still does. That is the price of removing ten false hides of the same shape, and it is recorded here so nobody re-adds إنه، إنها، إنهم to the second-person rule without reading the corpus diff first.
