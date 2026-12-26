@@ -228,12 +228,19 @@ public final class Classifier implements Decider {
             "harassment.ar-eg-adjectival-other-than-you",
             "harassment.ar-eg-adjectival-pronoun"));
     private static final Pattern ADJECTIVAL_QUOTE_CONNECTOR = Pattern.compile(
-            "(?<!\\p{L})(?:و|ف|ب|ت|ي|ن)?(?:قال|قالت|قالي|قالتلي|قالوا|قالك|يقول|تقول|بيقول|بتقول"
-                    + "|بيقولوا|بتقولوا|بتقولي|حكى|بيحكي|بزعم|كانه|كأنه)(?!\\p{L})");
+            "(?<!\\p{L})(?:(?:و|ف|ب|ت|ي|ن)?(?:قال|قالت|قالي|قالتلي|قالوا|قالك|يقول|تقول|بيقول|بتقول"
+                    + "|بيقولوا|بتقولوا|بتقولي|حكى|بيحكي|بزعم|كانه|كأنه)"
+                    + "|(?:عل[ىي]\\s+لسان|حسب\\s+كلام|بحسب\\s+كلام|عل[ىي]\\s+حسب\\s+كلام"
+                    + "|من\\s+وجهة\\s+نظر)(?:ه|ها|هم|هن|ك|ي|نا)?)(?!\\p{L})");
     private static final Pattern ADJECTIVAL_NEGATION = Pattern.compile(
-            "(?<!\\p{L})(?:مش|موش|مو|ما|لا|غير|مفيش)(?!\\p{L})");
-    private static final Pattern ADJECTIVAL_QUESTION = Pattern.compile("[؟?]");
-    private static final char[] CLAUSE_MARKS = {'.', '!', '؟', '?', '\n'};
+            "(?<!\\p{L})(?:مش(?!\\s+بس)|موش|مو|ما|لا|غير|مفيش)(?!\\p{L})");
+    private static final Pattern ADJECTIVAL_QUESTION_AFTER = Pattern.compile("^\\s*[؟?]");
+    private static final Pattern ADJECTIVAL_CONTRAST =
+            Pattern.compile("(?<!\\p{L})(?:بس|لكن|لكنة)(?!\\p{L})");
+    private static final Pattern ADJECTIVAL_ENDORSEMENT = Pattern.compile(
+            "(?<!\\p{L})(?:موافق|موافقة|معاهم|معاه|معاها|عندهم\\s+حق|عنده\\s+حق|صح|فعلا"
+                    + "|بالظبط|بالضبط)(?!\\p{L})");
+    private static final char[] CLAUSE_MARKS = {'.', '!', '؟', '?', '\n', '،', '؛'};
 
     private static boolean adjectivalGuardsPass(String text, Pattern pattern) {
         if (text == null || text.isEmpty()) {
@@ -260,6 +267,12 @@ public final class Classifier implements Decider {
                 sentenceStart = at + 1;
             }
         }
+        Matcher contrastBefore = ADJECTIVAL_CONTRAST.matcher(text.substring(0, start));
+        while (contrastBefore.find()) {
+            if (contrastBefore.end() > sentenceStart) {
+                sentenceStart = contrastBefore.end();
+            }
+        }
         int sentenceEnd = text.length();
         for (char mark : CLAUSE_MARKS) {
             int at = text.indexOf(mark, end);
@@ -267,11 +280,17 @@ public final class Classifier implements Decider {
                 sentenceEnd = at + 1;
             }
         }
-        String sentence = text.substring(sentenceStart, sentenceEnd);
-        if (ADJECTIVAL_QUOTE_CONNECTOR.matcher(text.substring(sentenceStart, start)).find()) {
+        Matcher contrastAfter = ADJECTIVAL_CONTRAST.matcher(text.substring(end));
+        if (contrastAfter.find()) {
+            sentenceEnd = Math.min(sentenceEnd, end + contrastAfter.start());
+        }
+        String after = text.substring(end);
+        String clauseTail = text.substring(end, Math.max(end, sentenceEnd));
+        if (ADJECTIVAL_QUOTE_CONNECTOR.matcher(text.substring(sentenceStart, start)).find()
+                && !ADJECTIVAL_ENDORSEMENT.matcher(clauseTail).find()) {
             return false;
         }
-        if (ADJECTIVAL_QUESTION.matcher(sentence).find()) {
+        if (ADJECTIVAL_QUESTION_AFTER.matcher(after).find()) {
             return false;
         }
         if (ADJECTIVAL_NEGATION.matcher(matched).find()) {

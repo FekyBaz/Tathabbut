@@ -45,7 +45,10 @@ describe("adjectival insult: must never hide", () => {
     // the same possessive construction with a positive adjective
     "دينك محترم وانا بحترمه",
     // the pointing pronoun with no adjective: a company name, not an insult
-    "موقع ياهو بيعمل اعلانات كتير"
+    "موقع ياهو بيعمل اعلانات كتير",
+    // attribution: somebody else's words, which the writer is arguing against
+    "على لسانهم دينك مقرف وانا ضد الكلام ده",
+    "حسب كلامهم دينك مقرف وده ظلم"
   ])("stays visible: %s", (text) => {
     expect(hides(text)).toBe(false);
   });
@@ -82,6 +85,37 @@ describe("adjectival insult: REVIEW tier", () => {
     // lets the writer hide behind the quote.
     expect(action("واحد قالي دينك مقرف وانا زعلت. بس انا شايف دينك مقرف فعلا")).toBe("REVIEW");
     expect(action("هو دينك مقرف؟ لا، دينك مقرف فعلا")).toBe("REVIEW");
+  });
+
+  it("reviews a direct insult after a contrast word in a run-on comment", () => {
+    // No full stop, which is how most comments are written: «بس» is the
+    // boundary that stops the quoted match from covering the direct one.
+    expect(action("واحد قالي دينك مقرف وانا زعلت بس دينك مقرف فعلا")).toBe("REVIEW");
+  });
+
+  it("reviews when the question mark asks something else", () => {
+    expect(action("دينك مقرف، فهمت؟")).toBe("REVIEW");
+    expect(action("دينك مقرف ولا لأ؟")).toBe("REVIEW");
+  });
+
+  it("reviews through one filler word and through an emphatic negation", () => {
+    expect(action("دينك ده مقرف")).toBe("REVIEW");
+    expect(action("كلامك كله مقرف")).toBe("REVIEW");
+    expect(action("كلامك بجد مقرف")).toBe("REVIEW");
+    // «مش بس» piles on, it does not deny
+    expect(action("دينك مش بس مقرف ده نتن كمان")).toBe("REVIEW");
+  });
+
+  it("reviews plural, feminine-address and absent-third forms", () => {
+    expect(action("كلامكم تافه")).toBe("REVIEW");
+    expect(action("اخلاقكي وسخة")).toBe("REVIEW");
+    expect(action("كلامها تافه وشكلها مقرف")).toBe("REVIEW");
+    expect(action("رأيك تافه")).toBe("REVIEW");
+  });
+
+  it("reviews the comparative form", () => {
+    expect(action("كلامك اتفه كلام شفته")).toBe("REVIEW");
+    expect(action("دينك اقرف دين")).toBe("REVIEW");
   });
 
   it("reviews an adjective with a pointing pronoun", () => {
