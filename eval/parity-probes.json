@@ -26,51 +26,51 @@
       "text": "خ، خالد جه"
     },
     {
-      "expectedAction": "HIDE",
+      "expectedAction": "ALLOW",
       "id": "kha-run-plain",
-      "note": "The plain mockery run.",
+      "note": "Rule 19 removed: a run of خ is not mockery at a target, and the rule never hid an abuse comment.",
       "text": "خخخ"
     },
     {
-      "expectedAction": "HIDE",
+      "expectedAction": "ALLOW",
       "id": "kha-run-arabic-comma",
-      "note": "Arabic commas between the letters are the same run.",
+      "note": "Rule 19 removed: a run of خ is not mockery at a target, and the rule never hid an abuse comment.",
       "text": "خ،خ،خ"
     },
     {
-      "expectedAction": "HIDE",
+      "expectedAction": "ALLOW",
       "id": "kha-run-semicolon",
-      "note": "Arabic semicolons between the letters.",
+      "note": "Rule 19 removed: a run of خ is not mockery at a target, and the rule never hid an abuse comment.",
       "text": "خ؛خ؛خ"
     },
     {
-      "expectedAction": "HIDE",
+      "expectedAction": "ALLOW",
       "id": "kha-run-question",
-      "note": "Arabic question marks between the letters.",
+      "note": "Rule 19 removed: a run of خ is not mockery at a target, and the rule never hid an abuse comment.",
       "text": "خ؟خ؟خ"
     },
     {
-      "expectedAction": "HIDE",
+      "expectedAction": "ALLOW",
       "id": "kha-run-exclamation",
-      "note": "Exclamation marks between the letters.",
+      "note": "Rule 19 removed: a run of خ is not mockery at a target, and the rule never hid an abuse comment.",
       "text": "خ!خ!خ"
     },
     {
-      "expectedAction": "HIDE",
+      "expectedAction": "ALLOW",
       "id": "kha-run-tashkeel",
-      "note": "Tanwin between the letters; normalization strips it.",
+      "note": "Rule 19 removed: a run of خ is not mockery at a target, and the rule never hid an abuse comment.",
       "text": "خًخًخ"
     },
     {
-      "expectedAction": "HIDE",
+      "expectedAction": "ALLOW",
       "id": "kha-run-zwj",
-      "note": "Zero-width joiners between the letters; normalization strips them.",
+      "note": "Rule 19 removed: a run of خ is not mockery at a target, and the rule never hid an abuse comment.",
       "text": "خ‍خ‍خ"
     },
     {
-      "expectedAction": "HIDE",
+      "expectedAction": "ALLOW",
       "id": "kha-run-emoji",
-      "note": "Emoji between the letters; normalization spaces them.",
+      "note": "Rule 19 removed: a run of خ is not mockery at a target, and the rule never hid an abuse comment.",
       "text": "خ😂خ😂خ"
     },
     {
@@ -197,7 +197,7 @@
       "expectedAction": "HIDE",
       "id": "invisible-escape-ar",
       "note": "A soft hyphen (U+00AD, a Cf format character) inside severe profanity is stripped by normalization, so the word rejoins.",
-      "text": "شر\u00adموطة"
+      "text": "شر­موطة"
     },
     {
       "expectedAction": "HIDE",
@@ -209,7 +209,7 @@
       "expectedAction": "HIDE",
       "id": "persian-kaf-kasmak",
       "note": "Persian kaf (U+06A9) folds onto Arabic kaf, so كسمك written with Persian letters still matches.",
-      "text": "\u06a9سم\u06a9"
+      "text": "کسمک"
     },
     {
       "expectedAction": "ALLOW",

@@ -51,8 +51,11 @@ describe("package 1: «خ» guard separators", () => {
     "خ، خ، خ", "خ،خ،خ", "خ؛ خ؛ خ", "خ؟ خ؟ خ", "خ! خ! خ", "خ/خ/خ",
     "خ_خ_خ", "خ*خ*خ", "خ|خ|خ", "خ:خ:خ", "خ,خ,خ", "خ'خ'خ",
     "خ(خ)خ", "خ…خ…خ", "خ😂خ😂خ", "خ\u200Dخ\u200Dخ", "خً خً خً"
-  ])("hides the separated mockery run %s", (text) => {
-    expect(action(text), text).toBe("HIDE");
+  ])("leaves the separated run visible now that the rule is gone: %s", (text) => {
+    // main's a6b1bdb made a separated «خ، خ، خ» hide by treating the punctuation
+    // as a guard separator. Removing rule 19 supersedes that intent: the run is
+    // not mockery at a target, and the rule has never hidden an abuse comment.
+    expect(action(text), text).toBe("ALLOW");
   });
 
   it.each(["خ", "الإجابة خ", "خ، خالد", "خ خالد"])(
