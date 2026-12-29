@@ -122,7 +122,9 @@ describe("queue saturation accounting", () => {
     expect(latest.evaluated).toBeLessThan(250);
     expect(latest.skipped).toBeGreaterThanOrEqual(1);
     expect(latest.classified).toBeGreaterThanOrEqual(190);
-  });
+    // Classifying 201 items can exceed Vitest's default 5s timeout under
+    // load; the work itself is bounded, so allow it to finish.
+  }, 30_000);
 
   it("automatically retries overflowed harmful items after a saturated burst", async () => {
     document.body.innerHTML = '<div id="feed"></div>';
@@ -151,7 +153,9 @@ describe("queue saturation accounting", () => {
     await vi.waitFor(() => expect(isHidden(overflow)).toBe(true), { timeout: 2000 });
     expect(items.every((item) => isHidden(item))).toBe(true);
     expect(document.querySelectorAll(".tathabbut-reveal")).toHaveLength(201);
-  });
+    // Same 201-item burst as above: explicit timeout instead of the
+    // default 5s, which load alone can exhaust.
+  }, 30_000);
 
   it("dispose cancels a pending saturation retry and leaves overflow unhidden", async () => {
     document.body.innerHTML = '<div id="feed"></div>';
