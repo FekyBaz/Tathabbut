@@ -10,6 +10,12 @@ The corpus labels are one field labeller's reading: 51 abuse, 671 benign, 7.1% a
 
 ## The running table
 
+> **The `engine_action` column in the session-2 field corpus is stale. Do not use it as a baseline.**
+> Measured on 28 Dec 2026 against the same 722 comments: 3 rows stored HIDE now ALLOW, 4 stored ALLOW
+> now HIDE, and 5 stored NOISE now ALLOW. Reading the stored column understates today's hides and
+> misses four of the five. Re-run the engine; see `FIELD_SESSION_2_MEASUREMENT.md`.
+
+
 | Point | Abuse caught (of 51) | Benign fired (of 671) | Zero-abuse threads hit | Probes caught | Eval benign fired | REVIEW over-hides |
 | --- | --- | --- | --- | --- | --- | --- |
 | main at d428df8 | 0 | 4 | 0 | 1/12 | 0/359 | 19/27 |
@@ -48,8 +54,10 @@ The same fixtures exposed a defect that predates the batch: the second-person in
 
 ## Known gaps
 
+- **The reporting-cue excision has never been exercised by real data.** Disabling `removeSentenceLocalCues(text, REPORTING_CUE)` in `classificationText` changes **0 decisions** on 8,169 labelled rows, 0 on 70,869 clean sentences and 0 on 2,135 Neutral rows, even though 478 labelled rows and 878 clean rows contain a reporting cue. No row in either corpus carries both a reporting cue and an insult token that would otherwise hide. So the mechanism that keeps reported speech visible has only ever been tested by probes we wrote ourselves, and it stays in place for that reason: the corpora cannot tell a genuine report («واحد قالي انت غبي», which must stay visible) from a writer endorsing a reported insult («بيقولوا دينك مقرف وانا موافق معاهم تماما», which should review), and with the cut disabled both flip together. Do not loosen it because it looks harmless - measure that distinction on data that contains it first.
+
 - **Plural address is not covered by the adjectival rules.** «كلامكم تافه» and «دينكم مقرف» pass; the possessives are singular ـك only, and the plural is an ordinary shape in a Facebook argument. Adding it means a plural possessive set (ـكم/ـكن) with its own measurement, because the plural pronoun is also how people address a group they are not insulting.
 - **Android parity for the guards is open.** `RulesData.java` carries the four patterns, but `Classifier.java` has no port of `adjectivalGuardsPass`, so on Android a quoted or negated match would reach REVIEW where the extension leaves it visible. The desktop JVM parity probes do not contain a sentence that separates the two, which is why CI is green. Either port the guards or document the divergence at the call site before the rules are considered shipped on both surfaces.
 
-- **«انت نتن» does not hide.** The bare second-person shape is owned by `harassment.ar-eg-second-person-insult`, whose adjective list has no نتن, and the adjectival batch deliberately does not duplicate that shape (two rules for one shape drift apart). Closing it means editing a rule that hides, with its own measurement; it was left open on purpose on 26 Dec 2026 rather than folded into a REVIEW-only batch.
+- ~~«انت نتن» does not hide.~~ Closed: `نتن[هة]?` is in `TARGETED_EGYPTIAN_INSULT_LIST`, so «انت نتن»، «يا نتن»، «هو نتن» and «هي نتنة» hide, while «الاكل نتن»، «الريحة نتنة»، «الجو نتن»، «ده نتن»، «الاكل كان نتن جدا» and «السمك ده نتن» stay visible. Measured cost: 0 decision changes on 70,869 clean sentences, 0 on 8,169 labelled rows and 0 on 2,135 Neutral rows - and 0 catches on those corpora too, so the benefit rests on the probes in `ntn-insult.test.ts`.
 - **A third-person statement about a person is visible by design after `502f1e3`:** «انها مقرفة» said about a woman no longer hides, while «هي مقرفة» still does. That is the price of removing ten false hides of the same shape, and it is recorded here so nobody re-adds إنه، إنها، إنهم to the second-person rule without reading the corpus diff first.

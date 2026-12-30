@@ -236,6 +236,11 @@ const TARGETED_EGYPTIAN_INSULT_LIST = [
   "مجنون[هة]?",
   "ساذج[هة]?",
   "غبي[هة]?",
+  // «نتن» is the same shape as «غبي»: an adjective that needs a person to be
+  // an insult. «الاكل نتن» and «الريحة نتنة» are ordinary speech and the target
+  // frame is what separates them, so it belongs in this list and not in a
+  // standalone one.
+  "نتن[هة]?",
   "فاشل[هة]?",
   "جاهل[هة]?",
   "قليل(?:\\s+الادب|ة\\s+الادب)",

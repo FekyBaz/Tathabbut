@@ -482,7 +482,11 @@ function stripQuotedSegments(text: string): string {
 }
 
 function classificationText(normalized: string): string {
-  let text = normalized;
+  // An @handle is a name, not speech. Its letters are not words the rules may
+  // key on: "@user_اسكت" is a username, and the word boundary there is
+  // satisfied by an underscore or a digit. Blank every handle before matching
+  // and keep the rest of the sentence intact.
+  let text = normalized.replace(/(?<!\p{L})@[\p{L}\p{N}_.\-]+/gu, " ");
   // Do not classify a direct-abuse phrase when it is explicitly prohibited
   // (e.g. "متقولش لحد يا علق", "ممنوع تقول شرموطة"). Only the governed
   // predicate is cut, never the rest of the clause.
