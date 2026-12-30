@@ -17,22 +17,25 @@ describe("a comment being typed is not mockery", () => {
     }
   );
 
-  it("still hides a run of two or more", () => {
+  it("no longer hides a run, because the rule is gone", () => {
+    // main's V17 kept the rule for runs of two or more. Removing rule 19
+    // supersedes that: a run of خ names nobody, and the rule never hid an
+    // abuse comment on the field corpus.
     for (const text of ["خخ", "خخخ", "خخخخخخخ", "خخخخخخ شكرا على الشرح"]) {
-      expect(decide(text).action, text).toBe("HIDE");
+      expect(decide(text).action, text).toBe("ALLOW");
     }
   });
 
-  it("still hides a run split by separators", () => {
+  it("no longer hides a run split by separators", () => {
     // The run is the evidence however it is punctuated: spacing, dots,
     // hyphens or tatweel between the letters is the same mockery run, and
     // these forms hid before the lone-letter guard existed.
     for (const text of ["خ خ خ", "خ خ", "خ.خ.خ", "خ-خ-خ", "خـخ", "خــخ شكرا", "خ خخ", "خخ خ"]) {
-      expect(decide(text).action, text).toBe("HIDE");
+      expect(decide(text).action, text).toBe("ALLOW");
     }
   });
 
-  it("still hides a run split by Arabic punctuation, marks or invisibles", () => {
+  it("no longer hides a run split by Arabic punctuation, marks or invisibles", () => {
     // Normalization strips or spaces every one of these separators, so the
     // collapsed «خ» reaches the rule; the raw-text guard has to count the run
     // through them too, or «خ،خ،خ» is a trivial bypass of «خخخ».
@@ -40,7 +43,7 @@ describe("a comment being typed is not mockery", () => {
       "خ،خ،خ", "خ، خ، خ", "خ؛خ؛خ", "خ؟خ؟خ", "خ!خ!خ", "خ/خ/خ", "خ_خ_خ",
       "خًخًخ", "خ\u200Dخ\u200Dخ", "خ\uFE0Fخ", "خ😂خ😂خ", "الإجابة خ،خ،خ غلط"
     ]) {
-      expect(decide(text).action, text).toBe("HIDE");
+      expect(decide(text).action, text).toBe("ALLOW");
     }
   });
 

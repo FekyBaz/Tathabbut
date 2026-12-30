@@ -1221,40 +1221,36 @@ describe("@handles are names, not speech", () => {
   });
 });
 
-describe("mockery: a run of خ", () => {
+describe("a run of خ is not a rule (removed rule 19)", () => {
+  // Rule 19 hid any comment carrying a standalone run of خ on the reading that
+  // «خخخ» is mockery rather than laughter. Measured over 2,249 comments it
+  // matched 3 times, all benign, and never once an abuse comment, and one of
+  // the three was the خ at the end of an @handle. After normalizeForRules
+  // collapses laughter to a single خ, the rule was matching the letter.
   const hides = (text: string) => shouldHide(classifyLocally(text), DEFAULT_SETTINGS);
   const ruleIds = (text: string) => classifyLocally(text).matches.map((match) => match.ruleId);
 
   it.each([
     "خخخخ",
     "خخخخخخخخخخ",
-    "خ".repeat(300)
-  ])("hides the mockery run alone: %s", (text) => {
-    expect(hides(text)).toBe(true);
-    expect(ruleIds(text)).toContain("harassment.ar-eg-mockery-kha-run");
+    "خ".repeat(300),
+    "خخخخخخ شكرا على الشرح يا هندسة",
+    "شرح جميل خخخخخخ"
+  ])("leaves a laughter run visible: %s", (text) => {
+    expect(hides(text)).toBe(false);
+    expect(ruleIds(text)).not.toContain("harassment.ar-eg-mockery-kha-run");
   });
 
-  it("matches a two-letter run and a collapsed long run the same way", () => {
-    // normalizeForRules turns خخخخ into خ, so both arrive at the rule as a run.
-    // The rule requires the run in the text before normalization, so a single
-    // letter typed on its own is not mockery: it is one letter, and hiding it
-    // hid a comment mid-sentence the moment a full stop followed it.
-    expect(ruleIds("خخ")).toContain("harassment.ar-eg-mockery-kha-run");
-    expect(ruleIds("خخخخ")).toContain("harassment.ar-eg-mockery-kha-run");
+  it("does not match a run any more, of any length", () => {
+    // main's V17 kept the rule and made it read the run before normalization;
+    // this change removes the rule, so neither «خ» nor «خخخ» matches it, and a
+    // comment mid-sentence is not hidden for the letter.
     expect(ruleIds("خ")).not.toContain("harassment.ar-eg-mockery-kha-run");
+    expect(ruleIds("خخ")).not.toContain("harassment.ar-eg-mockery-kha-run");
+    expect(ruleIds("خخخخ")).not.toContain("harassment.ar-eg-mockery-kha-run");
     expect(hides("خ")).toBe(false);
     expect(hides("خ.")).toBe(false);
     expect(hides("خ .")).toBe(false);
-  });
-
-  it("hides the whole comment when a real sentence follows the run", () => {
-    const text = "خخخخخخ شكرا على الشرح يا هندسة";
-    expect(hides(text)).toBe(true);
-    expect(ruleIds(text)).toContain("harassment.ar-eg-mockery-kha-run");
-  });
-
-  it("hides the whole comment when the run follows a real sentence", () => {
-    expect(hides("شرح جميل خخخخخخ")).toBe(true);
   });
 
   it.each([
@@ -1264,10 +1260,6 @@ describe("mockery: a run of خ", () => {
     ["الخ", "abbreviation for etc."]
   ])("leaves %s visible (%s)", (text) => {
     expect(ruleIds(text)).not.toContain("harassment.ar-eg-mockery-kha-run");
-  });
-
-  it("keeps laughter out of the mockery rule", () => {
-    expect(ruleIds("هههههههه")).not.toContain("harassment.ar-eg-mockery-kha-run");
   });
 });
 

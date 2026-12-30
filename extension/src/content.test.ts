@@ -611,15 +611,15 @@ describe("content lifecycle on feed fixtures", () => {
     expect(isHidden(byId("axis-off"))).toBe(false);
   });
 
-  it("hides the whole comment when a mockery run carries a real sentence", async () => {
+  it("leaves a comment carrying a laughter run visible (rule 19 removed)", async () => {
     document.body.innerHTML =
       '<div id="feed"><div role="article" id="mockery-comment"><div class="post-body">' +
       "خخخخخخ شكرا على الشرح يا هندسة" +
       "</div></div></div>";
     await loadContentModule();
     const comment = byId("mockery-comment");
-    await vi.waitFor(() => expect(isHidden(comment)).toBe(true));
-    expect(revealButtons(comment)).toBe(1);
+    await vi.waitFor(() => expect(isHidden(comment)).toBe(false));
+    expect(revealButtons(comment)).toBe(0);
     await vi.waitFor(() => {
       const snapshots = localSets
         .map((items) => items[STATUS_KEY])
