@@ -1203,6 +1203,24 @@ describe("noise is not abuse", () => {
   });
 });
 
+describe("@handles are names, not speech", () => {
+  const ruleIds = (text: string) => classifyLocally(text).matches.map((match) => match.ruleId);
+
+  it.each([
+    "@user_اسكت",
+    "@اسكت_official",
+    "@user_اخرس",
+    "@غبي_7",
+    "@userخرمب7خ"
+  ])("does not classify the letters inside the handle %s", (handle) => {
+    expect(ruleIds(`شكرا على الفيديو ${handle}`)).toEqual([]);
+  });
+
+  it("still classifies the sentence around the handle", () => {
+    expect(ruleIds("شكرا يا غبي @user_اسكت")).toContain("harassment.ar-eg-vocative-insult");
+  });
+});
+
 describe("mockery: a run of خ", () => {
   const hides = (text: string) => shouldHide(classifyLocally(text), DEFAULT_SETTINGS);
   const ruleIds = (text: string) => classifyLocally(text).matches.map((match) => match.ruleId);
