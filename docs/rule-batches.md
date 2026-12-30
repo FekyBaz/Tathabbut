@@ -10,6 +10,12 @@ The corpus labels are one field labeller's reading: 51 abuse, 671 benign, 7.1% a
 
 ## The running table
 
+> **The `engine_action` column in the session-2 field corpus is stale. Do not use it as a baseline.**
+> Measured on 28 Dec 2026 against the same 722 comments: 3 rows stored HIDE now ALLOW, 4 stored ALLOW
+> now HIDE, and 5 stored NOISE now ALLOW. Reading the stored column understates today's hides and
+> misses four of the five. Re-run the engine; see `FIELD_SESSION_2_MEASUREMENT.md`.
+
+
 | Point | Abuse caught (of 51) | Benign fired (of 671) | Zero-abuse threads hit | Probes caught | Eval benign fired | REVIEW over-hides |
 | --- | --- | --- | --- | --- | --- | --- |
 | main at d428df8 | 0 | 4 | 0 | 1/12 | 0/359 | 19/27 |
