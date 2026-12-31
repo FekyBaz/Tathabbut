@@ -17,20 +17,16 @@ One-time steps:
 2. Generate API credentials (JWT issuer and secret).
 3. Save them as `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` in GitHub Actions secrets.
 
-## 3. Chrome Web Store (first listing is manual)
-Upload the **first** listing manually in the Chrome Web Store Developer Dashboard (screenshots, privacy practices matching `docs/PRIVACY.md`, permissions justification). After it exists, automation updates it.
-
-Required **Secrets**:
-- `CWS_EXTENSION_ID`
-- `CWS_CLIENT_ID`
-- `CWS_CLIENT_SECRET`
-- `CWS_REFRESH_TOKEN`
+## 3. Chrome Web Store (first listing & v2 follow-up)
+Upload the **first** listing manually in the Chrome Web Store Developer Dashboard (screenshots, privacy practices matching `docs/PRIVACY.md`, permissions justification). Note: Chrome Web Store API v1.1 is closed to new publishers and `trustedTesters` is **not** Unlisted; automated publishing will be migrated to the v2 API in a follow-up PR.
 
 Visibility (**Repository Variable**, NOT a secret):
-- Default is **Unlisted** (`publishTarget=trustedTesters`).
+- Default is **Unlisted**.
 - To flip to **Public**, Mohamed sets Repository Variable `CWS_PUBLISH_PUBLIC` = `true`.
 
-## 4. Microsoft Edge Add-ons
+## 4. Microsoft Edge Add-ons (draft-only until follow-up)
+Currently uploads a **draft package only** (`POST /submissions/draft/package`). Operation polling and the final `POST /submissions` publish step are tracked as a follow-up.
+
 Required **Secrets**:
 - `EDGE_PRODUCT_ID`
 - `EDGE_CLIENT_ID`
