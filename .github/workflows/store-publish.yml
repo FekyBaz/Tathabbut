@@ -240,25 +240,27 @@ jobs:
             exit 1
           fi
           OP_ID="$(grep -i '^location:' edge-upload.headers | head -n1 | tr -d '\r' | awk '{print $2}')"
-          echo "- Upload operation: \`${OP_ID:-unknown}\` (HTTP \`${UPLOAD_STATUS}\`)" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${OP_ID}" ]; then
+            echo "- Status: **FAILED** — missing upload operation ID (\`Location\` header); refusing to publish an unknown draft. Dashboard: ${DASHBOARD}" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "- Upload operation: \`${OP_ID}\` (HTTP \`${UPLOAD_STATUS}\`)" >> "$GITHUB_STEP_SUMMARY"
 
           # 2. Poll the upload operation until Succeeded/Failed (bounded timeout: 3 min).
-          if [ -n "${OP_ID}" ]; then
-            OP_STATE="InProgress"
-            for i in $(seq 1 18); do
-              sleep 10
-              OP_BODY="$(curl -sS -H "Authorization: ApiKey ${EDGE_API_KEY}" -H "X-ClientID: ${EDGE_CLIENT_ID}" "${BASE_URL}/submissions/draft/package/operations/${OP_ID}")"
-              OP_STATE="$(echo "${OP_BODY}" | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(d.status||'Unknown');}catch{console.log('Unknown');}")"
-              echo "Poll ${i}: ${OP_STATE}"
-              if [ "${OP_STATE}" = "Succeeded" ] || [ "${OP_STATE}" = "Failed" ]; then
-                break
-              fi
-            done
-            echo "- Upload operation status: \`${OP_STATE}\`" >> "$GITHUB_STEP_SUMMARY"
-            if [ "${OP_STATE}" != "Succeeded" ]; then
-              echo "- Status: **FAILED** — upload operation ended with \`${OP_STATE}\`. Dashboard: ${DASHBOARD}" >> "$GITHUB_STEP_SUMMARY"
-              exit 1
+          OP_STATE="InProgress"
+          for i in $(seq 1 18); do
+            sleep 10
+            OP_BODY="$(curl -sS -H "Authorization: ApiKey ${EDGE_API_KEY}" -H "X-ClientID: ${EDGE_CLIENT_ID}" "${BASE_URL}/submissions/draft/package/operations/${OP_ID}")"
+            OP_STATE="$(echo "${OP_BODY}" | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(d.status||'Unknown');}catch{console.log('Unknown');}")"
+            echo "Upload poll ${i}: ${OP_STATE}"
+            if [ "${OP_STATE}" = "Succeeded" ] || [ "${OP_STATE}" = "Failed" ]; then
+              break
             fi
+          done
+          echo "- Upload operation status: \`${OP_STATE}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${OP_STATE}" != "Succeeded" ]; then
+            echo "- Status: **FAILED** — upload operation ended with \`${OP_STATE}\`. Dashboard: ${DASHBOARD}" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
 
           # 3. Publish the submission on the existing product (never creates a second product).
@@ -270,9 +272,30 @@ jobs:
             -d "{\"notes\":\"Tathabbut v${VERSION} release\"}" \
             "${BASE_URL}/submissions")"
           PUB_OP_ID="$(grep -i '^location:' edge-publish.headers | head -n1 | tr -d '\r' | awk '{print $2}')"
-          echo "- Publish submission HTTP \`${PUB_STATUS}\` (operation: \`${PUB_OP_ID:-unknown}\`). Dashboard: ${DASHBOARD}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Publish submission HTTP \`${PUB_STATUS}\` (operation: \`${PUB_OP_ID:-missing}\`)." >> "$GITHUB_STEP_SUMMARY"
           if [ "${PUB_STATUS}" != "202" ] && [ "${PUB_STATUS}" != "200" ]; then
             echo "- Status: **FAILED** — publish returned HTTP \`${PUB_STATUS}\`. Review time is controlled by Microsoft." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ -z "${PUB_OP_ID}" ]; then
+            echo "- Status: **FAILED** — missing publish operation ID (\`Location\` header); cannot confirm submission succeeded. Dashboard: ${DASHBOARD}" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          # 4. Poll the publish operation until Succeeded/Failed (bounded timeout: 3 min).
+          PUB_STATE="InProgress"
+          for i in $(seq 1 18); do
+            sleep 10
+            PUB_BODY="$(curl -sS -H "Authorization: ApiKey ${EDGE_API_KEY}" -H "X-ClientID: ${EDGE_CLIENT_ID}" "${BASE_URL}/submissions/operations/${PUB_OP_ID}")"
+            PUB_STATE="$(echo "${PUB_BODY}" | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(d.status||'Unknown');}catch{console.log('Unknown');}")"
+            echo "Publish poll ${i}: ${PUB_STATE}"
+            if [ "${PUB_STATE}" = "Succeeded" ] || [ "${PUB_STATE}" = "Failed" ]; then
+              break
+            fi
+          done
+          echo "- Publish operation status: \`${PUB_STATE}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${PUB_STATE}" != "Succeeded" ]; then
+            echo "- Status: **FAILED** — publish operation ended with \`${PUB_STATE}\`. Dashboard: ${DASHBOARD}" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           echo "- Status: **SUBMITTED** — review time is controlled by Microsoft. Dashboard: ${DASHBOARD}" >> "$GITHUB_STEP_SUMMARY"
