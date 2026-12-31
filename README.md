@@ -41,11 +41,15 @@ phone.
 
 ---
 
-## Install Unpacked · التثبيت المحلي
+## Install · التثبيت
 
-1. Build from source below, or extract `release/tathabbut-local-rc1-0.2.0.zip`.
+1. Download the single release zip from the [latest GitHub Release](https://github.com/FekyBaz/Tathabbut/releases/latest) (or build from source below).
 2. Open `chrome://extensions/` (or `brave://extensions/`).
-3. Enable **Developer mode**, click **Load unpacked**, and select `extension/dist` (or the extracted folder).
+3. Enable **Developer mode**, click **Load unpacked**, and select the extracted folder (or `extension/dist`).
+
+### Firefox Support · دعم فايرفوكس
+
+Firefox is **build-supported** via MV3 (`npm run build:firefox` produces a verified `extension/dist-firefox/` package with `browser_specific_settings.gecko`), though the primary release zip is Chromium. To test on Firefox, run `npm run build:firefox` and load `extension/dist-firefox/manifest.json` from `about:debugging#/runtime/this-firefox`.
 
 ## Build, Test & Package · البناء والاختبار والتغليف
 
@@ -55,6 +59,7 @@ npm ci
 npm test
 npm run typecheck
 npm run build
+npm run build:firefox
 npm run package:release
 ```
 
