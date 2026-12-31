@@ -1926,3 +1926,20 @@ lifecycleLog("listeners:add", { storage: true, pagehide: true });
 void persistStatus(true);
 debugLog("loaded", { buildId: __TATHABBUT_DIAGNOSTIC_BUILD_ID__, topFrame: window.top === window });
 lifecycleLog("init", { topFrame: window.top === window });
+
+// Allow the popup's "Show all" control to reveal every currently hidden item in one click.
+if (typeof chrome !== "undefined" && chrome.runtime?.onMessage?.addListener) {
+  chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+    if (!message || typeof message !== "object") return;
+    if ((message as { type?: string }).type !== "TATHABBUT_SHOW_ALL") return;
+    const buttons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-tathabbut-hidden="true"] > button.tathabbut-reveal')
+    );
+    let revealed = 0;
+    for (const btn of buttons) {
+      btn.click();
+      revealed += 1;
+    }
+    sendResponse?.({ revealed });
+  });
+}

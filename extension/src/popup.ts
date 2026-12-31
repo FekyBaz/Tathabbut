@@ -362,7 +362,10 @@ async function loadDiagnostics(): Promise<void> {
   } catch {
     debugToggle.checked = false;
   }
-  renderStatus(await readStatus());
+  const statusData = await readStatus();
+  lastReadStatus = statusData.snapshot ?? null;
+  renderStatus(statusData);
+  renderOnboarding();
 }
 
 debugToggle.addEventListener("change", async () => {
@@ -374,7 +377,10 @@ debugToggle.addEventListener("change", async () => {
 });
 
 byId<HTMLButtonElement>("refreshStatus").addEventListener("click", async () => {
-  renderStatus(await readStatus());
+  const statusData = await readStatus();
+  lastReadStatus = statusData.snapshot ?? null;
+  renderStatus(statusData);
+  renderOnboarding();
 });
 
 async function persistLanguage(next: Language): Promise<void> {
@@ -514,3 +520,182 @@ byId<HTMLButtonElement>("feedbackClear").addEventListener("click", async () => {
 
 void load();
 void loadFeedbackCount();
+
+// --- Workstream 2: Guided onboarding, strictness presets, Show all, DOM watchdog ---
+const STRICTNESS_PRESETS: Readonly<Record<"light" | "balanced" | "strict", number>> = {
+  light: 55,
+  balanced: 67,
+  strict: 80
+};
+
+let lastReadStatus: ContentStatus | null = null;
+let exampleRevealed = false;
+
+function onboardingCopy(currentLang: Language) {
+  if (currentLang === "en") {
+    return {
+      showAll: "Show all",
+      showAllDone: (n: number) => `Revealed ${n} hidden item(s).`,
+      showAllUnavailable: "Open a Facebook tab to reveal hidden items.",
+      step1Title: "1. How it works (100% local)",
+      step1Body: "Abusive comments are hidden inside your browser — nothing leaves your device, and every hide is reversible.",
+      exampleHidden: "Hidden example comment (local filter).",
+      exampleShown: "Example shown — real text stays on your device only.",
+      exampleShowBtn: "Show",
+      exampleHideBtn: "Hide",
+      step2Title: "2. Choose strictness",
+      light: "Light",
+      balanced: "Balanced",
+      strict: "Strict",
+      step3Title: "3. Open Facebook and see",
+      openFacebook: "Open Facebook →",
+      liveCount: (hidden: number, seen: number) => `Hidden: ${hidden} · Checked: ${seen}`,
+      emptyState: "Running — no visible abuse right now, and that is good.",
+      watchdog: "Can't read comments on this page? Export numeric diagnostics (no text).",
+      exportDiag: "Export diagnostics",
+      diagExported: "Numeric diagnostics exported.",
+      advanced: "Advanced settings, privacy & diagnostics"
+    };
+  }
+  return {
+    showAll: "إظهار الكل",
+    showAllDone: (n: number) => `تم إظهار ${n} عنصر مخفي.`,
+    showAllUnavailable: "افتح تبويب فيسبوك لإظهار العناصر المخفية.",
+    step1Title: "1. كيف تعمل الإضافة (محلياً 100%)",
+    step1Body: "التعليقات المسيئة تُخفى داخل متصفحك فقط — لا يغادر أي نص جهازك، ويمكنك إظهار أي عنصر فوراً.",
+    exampleHidden: "مثال لتعليق مخفي (تصفية محلية).",
+    exampleShown: "تم إظهار المثال — النصوص الحقيقية تبقى على جهازك فقط.",
+    exampleShowBtn: "إظهار",
+    exampleHideBtn: "إخفاء",
+    step2Title: "2. اختر مستوى التشدّد",
+    light: "خفيف",
+    balanced: "متوازن",
+    strict: "صارم",
+    step3Title: "3. افتح فيسبوك وشاهد النتيجة",
+    openFacebook: "افتح فيسبوك ←",
+    liveCount: (hidden: number, seen: number) => `المخفي: ${hidden} · المفحوص: ${seen}`,
+    emptyState: "الإضافة تعمل — لا توجد إساءة ظاهرة الآن، وهذا شيء جيد.",
+    watchdog: "تعذّر قراءة التعليقات في هذه الصفحة؟ صدّر أرقام التشخيص (بدون أي نصوص).",
+    exportDiag: "تصدير التشخيص",
+    diagExported: "تم تصدير أرقام التشخيص.",
+    advanced: "إعدادات متقدمة وخصوصية وتشخيص"
+  };
+}
+
+function syncStrictnessButtons(): void {
+  const val = Number(threshold.value);
+  const buttons: ReadonlyArray<readonly [string, number]> = [
+    ["strictLight", STRICTNESS_PRESETS.light],
+    ["strictBalanced", STRICTNESS_PRESETS.balanced],
+    ["strictStrict", STRICTNESS_PRESETS.strict]
+  ];
+  for (const [id, target] of buttons) {
+    const btn = document.getElementById(id);
+    if (btn) btn.setAttribute("aria-pressed", String(Math.abs(val - target) <= 2));
+  }
+}
+
+function renderOnboarding(): void {
+  const copy = onboardingCopy(lang);
+  const set = (id: string, text: string) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  set("showAllBtn", copy.showAll);
+  set("obStep1Title", copy.step1Title);
+  set("obStep1Body", copy.step1Body);
+  set("obExampleHidden", copy.exampleHidden);
+  set("obExampleShown", copy.exampleShown);
+  set("obExampleToggle", exampleRevealed ? copy.exampleHideBtn : copy.exampleShowBtn);
+  const hiddenEl = document.getElementById("obExampleHidden");
+  const shownEl = document.getElementById("obExampleShown");
+  if (hiddenEl) hiddenEl.hidden = exampleRevealed;
+  if (shownEl) shownEl.hidden = !exampleRevealed;
+
+  set("obStep2Title", copy.step2Title);
+  set("strictLight", copy.light);
+  set("strictBalanced", copy.balanced);
+  set("strictStrict", copy.strict);
+  syncStrictnessButtons();
+
+  set("obStep3Title", copy.step3Title);
+  set("openFacebookLink", copy.openFacebook);
+  set("watchdogText", copy.watchdog);
+  set("exportDiagBtn", copy.exportDiag);
+  set("advancedSummary", copy.advanced);
+
+  const hidden = lastReadStatus?.hidden ?? 0;
+  const seen = lastReadStatus?.articlesFound ?? 0;
+  set("liveCounter", copy.liveCount(hidden, seen));
+  const emptyEl = document.getElementById("emptyState");
+  if (emptyEl) {
+    emptyEl.textContent = copy.emptyState;
+    emptyEl.hidden = hidden > 0;
+  }
+  const watchdogEl = document.getElementById("domWatchdog");
+  if (watchdogEl) {
+    watchdogEl.hidden = !(lastReadStatus !== null && seen === 0);
+  }
+}
+
+document.getElementById("obExampleToggle")?.addEventListener("click", () => {
+  exampleRevealed = !exampleRevealed;
+  renderOnboarding();
+});
+
+for (const [id, preset] of [
+  ["strictLight", STRICTNESS_PRESETS.light],
+  ["strictBalanced", STRICTNESS_PRESETS.balanced],
+  ["strictStrict", STRICTNESS_PRESETS.strict]
+] as const) {
+  document.getElementById(id)?.addEventListener("click", () => {
+    threshold.value = String(preset);
+    thresholdValue.textContent = `${preset}%`;
+    thresholdTouched = true;
+    syncStrictnessButtons();
+  });
+}
+
+threshold.addEventListener("input", syncStrictnessButtons);
+
+document.getElementById("showAllBtn")?.addEventListener("click", async () => {
+  const copy = onboardingCopy(lang);
+  try {
+    const tabs = await chrome.tabs?.query?.({ active: true, currentWindow: true });
+    const tabId = tabs?.[0]?.id;
+    if (typeof tabId !== "number" || !chrome.tabs?.sendMessage) {
+      status.textContent = copy.showAllUnavailable;
+      return;
+    }
+    const resp = await chrome.tabs.sendMessage(tabId, { type: "TATHABBUT_SHOW_ALL" }) as { revealed?: number } | undefined;
+    status.textContent = copy.showAllDone(typeof resp?.revealed === "number" ? resp.revealed : 0);
+  } catch {
+    status.textContent = copy.showAllUnavailable;
+  }
+});
+
+document.getElementById("exportDiagBtn")?.addEventListener("click", () => {
+  const copy = onboardingCopy(lang);
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    articlesFound: lastReadStatus?.articlesFound ?? 0,
+    evaluated: lastReadStatus?.evaluated ?? 0,
+    hidden: lastReadStatus?.hidden ?? 0,
+    skipped: lastReadStatus?.skipped ?? 0,
+    threshold: Number(threshold.value)
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "tathabbut-diagnostics.json";
+  a.click();
+  URL.revokeObjectURL(url);
+  status.textContent = copy.diagExported;
+});
+
+languageSelect.addEventListener("change", () => {
+  window.setTimeout(renderOnboarding, 0);
+});
+
+renderOnboarding();

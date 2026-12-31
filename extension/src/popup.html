@@ -26,11 +26,22 @@
       .diag dt { color: #5b6470; }
       .diag dd { margin: 0; text-align: end; }
       fieldset { border: 1px solid #c6cbd1; border-radius: 8px; margin: 12px 0; }
+      details { border: 1px solid #c6cbd1; border-radius: 8px; padding: 8px 12px; margin: 12px 0; }
+      details summary { cursor: pointer; font-weight: 600; }
+      .onboarding-step { border: 1px solid #d0d7de; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+      .onboarding-step strong { display: block; margin-bottom: 4px; }
+      .strictness-group { display: flex; gap: 6px; margin-top: 6px; }
+      .strictness-btn { flex: 1 1 0; padding: 6px 8px; border: 1px solid #c6cbd1; border-radius: 6px; background: #f5f6f7; }
+      .strictness-btn[aria-pressed="true"] { border-color: #1877f2; background: #e7f3ff; font-weight: 600; }
+      .example-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: #f5f6f7; margin-top: 6px; }
+      .watchdog { border: 1px solid #d97706; border-radius: 8px; padding: 8px 10px; margin: 10px 0; background: #fffbeb; }
       @media (prefers-color-scheme: dark) {
         body { background: #18191a; color: #e4e6eb; }
         .muted, .diag dt { color: #b0b3b8; }
-        fieldset { border-color: #3e4042; }
-        select, button { background: #242526; color: #e4e6eb; border: 1px solid #3e4042; border-radius: 6px; }
+        fieldset, details, .onboarding-step { border-color: #3e4042; }
+        select, button, .strictness-btn, .example-card { background: #242526; color: #e4e6eb; border: 1px solid #3e4042; border-radius: 6px; }
+        .strictness-btn[aria-pressed="true"] { border-color: #4599ff; background: #1d3557; }
+        .watchdog { background: #332701; border-color: #b45309; }
         #customTermInput { background: #242526; color: #e4e6eb; border: 1px solid #3e4042; border-radius: 6px; }
         .chip { background: #242526; border-color: #3e4042; }
         .chip-remove { background: transparent; border: 0; color: #e4e6eb; }
@@ -40,30 +51,40 @@
   <body>
     <h1>Tathabbut <span lang="ar">تثبّت</span></h1>
     <p class="muted" id="appSubtitle"></p>
-    <label class="row"><input id="enabled" type="checkbox" /> <span id="enabledLabel"></span></label>
-    <label class="row"><input id="replaceWithAjr" type="checkbox" /> <span id="replaceWithAjrLabel"></span></label>
-    <label class="row"><input id="ajrContributeViews" type="checkbox" /> <span id="ajrContributeViewsLabel"></span></label>
-    <label class="row"><input id="axisEnabled" type="checkbox" /> <span id="axisEnabledLabel"></span></label>
-    <label class="row"><input id="hideNoise" type="checkbox" /> <span id="hideNoiseLabel"></span></label>
-    <fieldset>
-      <legend id="categoriesLegend"></legend>
-      <label><input type="checkbox" name="category" value="harassment" /> <span id="cat-harassment"></span></label>
-      <label><input type="checkbox" name="category" value="threats" /> <span id="cat-threats"></span></label>
-      <label><input type="checkbox" name="category" value="spam" /> <span id="cat-spam"></span></label>
-    </fieldset>
-    <label for="threshold"><span id="thresholdLabel"></span> <strong id="thresholdValue">67%</strong></label>
-    <input id="threshold" type="range" min="50" max="100" value="67" />
-    <fieldset>
-      <legend id="customTermsLegend"></legend>
-      <p class="muted" id="customTermsHint"></p>
-      <div class="row">
-        <input id="customTermInput" type="text" disabled maxlength="60" autocomplete="off" spellcheck="false" dir="auto" />
-        <button id="customTermAdd" type="button" disabled></button>
+    <div class="row">
+      <label class="row" style="flex:1 1 auto; margin:0"><input id="enabled" type="checkbox" /> <span id="enabledLabel"></span></label>
+      <button id="showAllBtn" type="button"></button>
+    </div>
+    <section id="onboarding" aria-label="Onboarding">
+      <div class="onboarding-step">
+        <strong id="obStep1Title"></strong>
+        <p class="muted" id="obStep1Body" style="margin:0"></p>
+        <div class="example-card">
+          <span id="obExampleHidden"></span>
+          <span id="obExampleShown" hidden></span>
+          <button id="obExampleToggle" type="button"></button>
+        </div>
       </div>
-      <p class="muted"><span id="customTermCount">0/50</span></p>
-      <ul class="chips" id="customTermChips"></ul>
-      <p class="muted" id="customTermEmpty"></p>
-    </fieldset>
+      <div class="onboarding-step">
+        <strong id="obStep2Title"></strong>
+        <div class="strictness-group" role="group" aria-labelledby="obStep2Title">
+          <button class="strictness-btn" type="button" data-strictness="light" id="strictLight" aria-pressed="false"></button>
+          <button class="strictness-btn" type="button" data-strictness="balanced" id="strictBalanced" aria-pressed="false"></button>
+          <button class="strictness-btn" type="button" data-strictness="strict" id="strictStrict" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="onboarding-step">
+        <strong id="obStep3Title"></strong>
+        <p id="liveCounter" style="margin:2px 0"></p>
+        <p class="muted" id="emptyState" style="margin:2px 0" hidden></p>
+        <a id="openFacebookLink" href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+    </section>
+    <div id="domWatchdog" class="watchdog" hidden>
+      <p id="watchdogText" style="margin:0 0 6px"></p>
+      <button id="exportDiagBtn" type="button"></button>
+    </div>
+    <label class="row"><input id="replaceWithAjr" type="checkbox" /> <span id="replaceWithAjrLabel"></span></label>
     <label for="language" id="languageLabel"></label>
     <select id="language">
       <option value="ar" id="lang-ar"></option>
@@ -71,35 +92,60 @@
     </select>
     <p><button id="save" type="button" disabled></button></p>
     <p id="status" role="status" aria-live="polite"></p>
-    <fieldset>
-      <legend id="feedbackLegend"></legend>
-      <p class="muted" id="feedbackHint"></p>
-      <p id="feedbackCount">—</p>
-      <p class="muted" id="feedbackExportWarning"></p>
-      <div class="row">
-        <button id="feedbackExport" type="button"></button>
-        <button id="feedbackClear" type="button"></button>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend id="diagnosticsLegend"></legend>
-      <label class="row"><input id="debug" type="checkbox" /> <span id="diagnosticsToggle"></span></label>
-      <p class="muted" id="diagnosticsHint"></p>
-      <dl class="diag">
-        <div><dt id="dt-started"></dt><dd id="st-started">—</dd></div>
-        <div><dt id="dt-settings"></dt><dd id="st-settings">—</dd></div>
-        <div><dt id="dt-articles"></dt><dd id="st-articles">—</dd></div>
-        <div><dt id="dt-counts"></dt><dd id="st-counts">—</dd></div>
-        <div><dt id="dt-reason"></dt><dd id="st-reason">—</dd></div>
-        <div><dt id="dt-skips"></dt><dd id="st-skips">—</dd></div>
-        <div><dt id="dt-axis"></dt><dd id="st-axis">—</dd></div>
-        <div><dt id="dt-noise"></dt><dd id="st-noise">—</dd></div>
-        <div><dt id="dt-updated"></dt><dd id="st-updated">—</dd></div>
-        <div><dt id="dt-source"></dt><dd id="st-source">—</dd></div>
-      </dl>
-      <p class="muted" id="tabNote"></p>
-      <button id="refreshStatus" type="button"></button>
-    </fieldset>
+    <details id="advancedSection">
+      <summary id="advancedSummary"></summary>
+      <label for="threshold"><span id="thresholdLabel"></span> <strong id="thresholdValue">67%</strong></label>
+      <input id="threshold" type="range" min="50" max="100" value="67" />
+      <label class="row"><input id="ajrContributeViews" type="checkbox" /> <span id="ajrContributeViewsLabel"></span></label>
+      <label class="row"><input id="axisEnabled" type="checkbox" /> <span id="axisEnabledLabel"></span></label>
+      <label class="row"><input id="hideNoise" type="checkbox" /> <span id="hideNoiseLabel"></span></label>
+      <fieldset>
+        <legend id="categoriesLegend"></legend>
+        <label><input type="checkbox" name="category" value="harassment" /> <span id="cat-harassment"></span></label>
+        <label><input type="checkbox" name="category" value="threats" /> <span id="cat-threats"></span></label>
+        <label><input type="checkbox" name="category" value="spam" /> <span id="cat-spam"></span></label>
+      </fieldset>
+      <fieldset>
+        <legend id="customTermsLegend"></legend>
+        <p class="muted" id="customTermsHint"></p>
+        <div class="row">
+          <input id="customTermInput" type="text" disabled maxlength="60" autocomplete="off" spellcheck="false" dir="auto" />
+          <button id="customTermAdd" type="button" disabled></button>
+        </div>
+        <p class="muted"><span id="customTermCount">0/50</span></p>
+        <ul class="chips" id="customTermChips"></ul>
+        <p class="muted" id="customTermEmpty"></p>
+      </fieldset>
+      <fieldset>
+        <legend id="feedbackLegend"></legend>
+        <p class="muted" id="feedbackHint"></p>
+        <p id="feedbackCount">—</p>
+        <p class="muted" id="feedbackExportWarning"></p>
+        <div class="row">
+          <button id="feedbackExport" type="button"></button>
+          <button id="feedbackClear" type="button"></button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend id="diagnosticsLegend"></legend>
+        <label class="row"><input id="debug" type="checkbox" /> <span id="diagnosticsToggle"></span></label>
+        <p class="muted" id="diagnosticsHint"></p>
+        <dl class="diag">
+          <div><dt id="dt-started"></dt><dd id="st-started">—</dd></div>
+          <div><dt id="dt-settings"></dt><dd id="st-settings">—</dd></div>
+          <div><dt id="dt-articles"></dt><dd id="st-articles">—</dd></div>
+          <div><dt id="dt-counts"></dt><dd id="st-counts">—</dd></div>
+          <div><dt id="dt-reason"></dt><dd id="st-reason">—</dd></div>
+          <div><dt id="dt-skips"></dt><dd id="st-skips">—</dd></div>
+          <div><dt id="dt-axis"></dt><dd id="st-axis">—</dd></div>
+          <div><dt id="dt-noise"></dt><dd id="st-noise">—</dd></div>
+          <div><dt id="dt-updated"></dt><dd id="st-updated">—</dd></div>
+          <div><dt id="dt-source"></dt><dd id="st-source">—</dd></div>
+        </dl>
+        <p class="muted" id="tabNote"></p>
+        <button id="refreshStatus" type="button"></button>
+      </fieldset>
+    </details>
     <script type="module" src="popup.js"></script>
   </body>
 </html>
