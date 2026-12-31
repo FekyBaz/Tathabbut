@@ -24,8 +24,8 @@ Visibility (**Repository Variable**, NOT a secret):
 - Default is **Unlisted**.
 - To flip to **Public**, Mohamed sets Repository Variable `CWS_PUBLISH_PUBLIC` = `true`.
 
-## 4. Microsoft Edge Add-ons (draft-only until follow-up)
-Currently uploads a **draft package only** (`POST /submissions/draft/package`). Operation polling and the final `POST /submissions` publish step are tracked as a follow-up.
+## 4. Microsoft Edge Add-ons
+Uploads the package to the existing product's draft (`POST /submissions/draft/package`), polls the operation status (bounded timeout: 3 minutes), and publishes with `POST /submissions` (never creates a second product). In `dry_run=true`, validates credentials with an authenticated read call without uploading.
 
 Required **Secrets**:
 - `EDGE_PRODUCT_ID`
