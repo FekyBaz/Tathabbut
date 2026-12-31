@@ -3,10 +3,14 @@ import { normalizeForRules, type PolicyAction } from "./policy";
 /**
  * Workstream 3 — Lightweight char 3–5-gram + logistic regression router.
  *
- * HARD RULE: In v0.4 this module is strictly REVIEW/labeling-only.
- * It NEVER returns "HIDE" until trained on the adjudicated corpus and
- * cleared by the statistical gate (one-sided 95% upper bound of clean-hide <= 1%).
+ * HARD RULE: In v0.4 the router itself is strictly REVIEW/labeling-only:
+ * it NEVER promotes an ALLOW/REVIEW decision to "HIDE" before passing the
+ * statistical gate (one-sided 95% upper bound of clean-hide <= 1%).
+ * Conversely, when rules already decided "HIDE", the router preserves "HIDE"
+ * so wiring it downstream can never cancel a rule-based hide.
  */
+export const MAX_ROUTER_TEXT_LENGTH = 2000;
+
 export interface CharNgramModel {
   readonly version: string;
   readonly bias: number;
@@ -19,22 +23,29 @@ export interface CharNgramModel {
   readonly reviewHigh: number;
 }
 
-export type RouterAction = "ALLOW" | "REVIEW";
+export type RouterAction = "ALLOW" | "REVIEW" | "HIDE";
 
 export interface CharNgramRouteResult {
   readonly version: string;
+  readonly untrained: boolean;
   readonly score: number;
   /** Continuous mild-hostility signal (0..1) exposed for the thread layer. */
   readonly mildHostility: number;
   readonly route: RouterAction;
-  readonly reason: "skeleton-untrained" | "rules-review" | "gray-zone" | "above-review" | "below-review";
+  readonly reason:
+    | "rules-hide-preserved"
+    | "skeleton-untrained"
+    | "rules-review"
+    | "gray-zone"
+    | "above-review"
+    | "below-review";
   readonly ngramsCount: number;
 }
 
 /**
- * Skeleton model shipped prior to Murad's adjudicated corpus.
- * Zeroed weights keep it inert (score = 0.5, reason = "skeleton-untrained", route = "ALLOW")
- * while keeping the router contract, normalization, and tests live.
+ * Skeleton model shipped prior to the adjudicated corpus.
+ * Zeroed weights keep it inert (score = 0, untrained = true, reason = "skeleton-untrained",
+ * route = "ALLOW" for rules-ALLOW) while keeping the router contract, normalization, and tests live.
  */
 export const DEFAULT_CHAR_NGRAM_MODEL: CharNgramModel = {
   version: "0.4.0-skeleton",
@@ -54,7 +65,7 @@ function sigmoid(x: number): number {
 
 /**
  * Extract deterministic character n-grams over `normalizeForRules(text)`.
- * Returns a frequency map keyed by n-gram string.
+ * Caps input length to `MAX_ROUTER_TEXT_LENGTH` to bound per-comment work.
  */
 export function extractCharNgrams(
   text: string,
@@ -62,7 +73,8 @@ export function extractCharNgrams(
   maxN = 5
 ): Map<string, number> {
   const counts = new Map<string, number>();
-  const normalized = normalizeForRules(text).trim();
+  const capped = text.length > MAX_ROUTER_TEXT_LENGTH ? text.slice(0, MAX_ROUTER_TEXT_LENGTH) : text;
+  const normalized = normalizeForRules(capped).trim();
   if (!normalized) return counts;
   const padded = ` ${normalized} `;
   for (let n = minN; n <= maxN; n += 1) {
@@ -77,20 +89,35 @@ export function extractCharNgrams(
 
 /**
  * Score a single comment and compute its REVIEW/labeling route.
- * Always runs on rules-ALLOW and rules-REVIEW comments; NEVER returns "HIDE".
+ * Preserves rules-HIDE unconditionally; never upgrades ALLOW/REVIEW to HIDE.
  */
 export function routeWithCharNgrams(
   text: string,
   rulesAction: PolicyAction,
   model: CharNgramModel = DEFAULT_CHAR_NGRAM_MODEL
 ): CharNgramRouteResult {
-  const ngrams = extractCharNgrams(text, model.minN, model.maxN);
-  const weightCount = Object.keys(model.weights).length;
+  const untrained = Object.keys(model.weights).length === 0;
 
-  // Untrained skeleton: deterministic inert baseline unless rules already flagged REVIEW.
-  if (weightCount === 0) {
+  // Explicit guard: the router can NEVER downgrade or cancel a rules HIDE decision.
+  if (rulesAction === "HIDE") {
     return {
       version: model.version,
+      untrained,
+      score: 1,
+      mildHostility: 1,
+      route: "HIDE",
+      reason: "rules-hide-preserved",
+      ngramsCount: 0
+    };
+  }
+
+  const ngrams = extractCharNgrams(text, model.minN, model.maxN);
+
+  // Untrained skeleton: deterministic inert baseline unless rules already flagged REVIEW.
+  if (untrained) {
+    return {
+      version: model.version,
+      untrained: true,
       score: 0,
       mildHostility: 0,
       route: rulesAction === "REVIEW" ? "REVIEW" : "ALLOW",
@@ -99,18 +126,23 @@ export function routeWithCharNgrams(
     };
   }
 
-  let logit = model.bias;
+  let rawSum = 0;
+  let totalCount = 0;
   for (const [gram, count] of ngrams.entries()) {
+    totalCount += count;
     const w = model.weights[gram];
     if (typeof w === "number" && Number.isFinite(w)) {
-      logit += w * count;
+      rawSum += w * count;
     }
   }
-  const score = sigmoid(logit);
+  // Length normalization before the sigmoid so long comments do not inflate the logit.
+  const norm = Math.sqrt(Math.max(1, totalCount));
+  const score = sigmoid(model.bias + rawSum / norm);
 
   if (rulesAction === "REVIEW") {
     return {
       version: model.version,
+      untrained: false,
       score,
       mildHostility: score,
       route: "REVIEW",
@@ -123,6 +155,7 @@ export function routeWithCharNgrams(
     // Still REVIEW in v0.4 — no silent hiding before the statistical gate.
     return {
       version: model.version,
+      untrained: false,
       score,
       mildHostility: score,
       route: "REVIEW",
@@ -134,6 +167,7 @@ export function routeWithCharNgrams(
   if (score >= model.reviewLow) {
     return {
       version: model.version,
+      untrained: false,
       score,
       mildHostility: score,
       route: "REVIEW",
@@ -144,6 +178,7 @@ export function routeWithCharNgrams(
 
   return {
     version: model.version,
+    untrained: false,
     score,
     mildHostility: score,
     route: "ALLOW",
