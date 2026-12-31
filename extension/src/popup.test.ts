@@ -673,3 +673,63 @@ describe("popup sensitivity slider and load guard", () => {
     expect(savedSettings().customBlockedTerms).toEqual(["spoiler", "clickbait"]);
   });
 });
+
+describe("popup onboarding, strictness presets, and Show all", () => {
+  it("maps Light < Balanced < Strict to ascending sensitivity percentages", async () => {
+    await loadPopupModule();
+    const threshold = document.getElementById("threshold") as HTMLInputElement;
+    const light = document.getElementById("strictLight") as HTMLButtonElement;
+    const balanced = document.getElementById("strictBalanced") as HTMLButtonElement;
+    const strict = document.getElementById("strictStrict") as HTMLButtonElement;
+
+    light.click();
+    const lightVal = Number(threshold.value);
+    expect(light.getAttribute("aria-pressed")).toBe("true");
+    expect(balanced.getAttribute("aria-pressed")).toBe("false");
+
+    balanced.click();
+    const balancedVal = Number(threshold.value);
+    expect(balanced.getAttribute("aria-pressed")).toBe("true");
+
+    strict.click();
+    const strictVal = Number(threshold.value);
+    expect(strict.getAttribute("aria-pressed")).toBe("true");
+
+    expect(lightVal).toBe(70);
+    expect(balancedVal).toBe(85);
+    expect(strictVal).toBe(90);
+    expect(lightVal).toBeLessThan(balancedVal);
+    expect(balancedVal).toBeLessThan(strictVal);
+  });
+
+  it("toggles the synthetic onboarding example between hidden and shown", async () => {
+    await loadPopupModule();
+    const toggle = document.getElementById("obExampleToggle") as HTMLButtonElement;
+    const hiddenEl = document.getElementById("obExampleHidden") as HTMLElement;
+    const shownEl = document.getElementById("obExampleShown") as HTMLElement;
+
+    expect(hiddenEl.hidden).toBe(false);
+    expect(shownEl.hidden).toBe(true);
+    toggle.click();
+    expect(hiddenEl.hidden).toBe(true);
+    expect(shownEl.hidden).toBe(false);
+    toggle.click();
+    expect(hiddenEl.hidden).toBe(false);
+    expect(shownEl.hidden).toBe(true);
+  });
+
+  it("sends TATHABBUT_SHOW_ALL to the active tab when Show all is clicked", async () => {
+    await loadPopupModule();
+    const sendMessage = vi.fn(async () => ({ revealed: 3 }));
+    const query = vi.fn(async () => [{ id: 42 }]);
+    const chromeApi = (globalThis as unknown as { chrome: Record<string, unknown> }).chrome;
+    chromeApi.tabs = { query, sendMessage };
+
+    (document.getElementById("showAllBtn") as HTMLButtonElement).click();
+    await settle(50);
+
+    expect(query).toHaveBeenCalledWith({ active: true, currentWindow: true });
+    expect(sendMessage).toHaveBeenCalledWith(42, { type: "TATHABBUT_SHOW_ALL" });
+    expect(text("status")).toContain("3");
+  });
+});

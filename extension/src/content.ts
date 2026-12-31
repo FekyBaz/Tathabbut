@@ -1932,13 +1932,13 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage?.addListener) {
   chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
     if (!message || typeof message !== "object") return;
     if ((message as { type?: string }).type !== "TATHABBUT_SHOW_ALL") return;
-    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button.tathabbut-toggle"));
+    const buttons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-tathabbut-hidden="true"] > button.tathabbut-reveal')
+    );
     let revealed = 0;
     for (const btn of buttons) {
-      if (btn.closest(`.${HIDDEN_CLASS}`) || document.querySelector(`[data-tathabbut-hidden="true"]`)) {
-        btn.click();
-        revealed += 1;
-      }
+      btn.click();
+      revealed += 1;
     }
     sendResponse?.({ revealed });
   });

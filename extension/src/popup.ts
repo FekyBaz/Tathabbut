@@ -523,9 +523,9 @@ void loadFeedbackCount();
 
 // --- Workstream 2: Guided onboarding, strictness presets, Show all, DOM watchdog ---
 const STRICTNESS_PRESETS: Readonly<Record<"light" | "balanced" | "strict", number>> = {
-  light: 90,
+  light: 70,
   balanced: 85,
-  strict: 70
+  strict: 90
 };
 
 let lastReadStatus: ContentStatus | null = null;
