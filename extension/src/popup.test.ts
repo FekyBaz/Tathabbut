@@ -695,9 +695,9 @@ describe("popup onboarding, strictness presets, and Show all", () => {
     const strictVal = Number(threshold.value);
     expect(strict.getAttribute("aria-pressed")).toBe("true");
 
-    expect(lightVal).toBe(70);
-    expect(balancedVal).toBe(85);
-    expect(strictVal).toBe(90);
+    expect(lightVal).toBe(55);
+    expect(balancedVal).toBe(67);
+    expect(strictVal).toBe(80);
     expect(lightVal).toBeLessThan(balancedVal);
     expect(balancedVal).toBeLessThan(strictVal);
   });
