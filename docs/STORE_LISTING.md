@@ -40,5 +40,5 @@
 ---
 
 ## 5. Privacy Practices Tab
-- **Does it collect/transmit user data?** No personal data, browsing history, or Facebook post/comment text is ever collected or transmitted.
+- **Does it collect/transmit user data?** No personal data, browsing history, or Facebook post/comment text ever leaves your device. Only if the user explicitly opts in to `ajrContributeViews` (default: `false`), the extension sends anonymous, aggregate reminder view counts (`{ views: { "<submission_uuid>": count } }`) every 30 minutes to `https://ajr-layanqate3.vercel.app/api/public/views` with `credentials: "omit"` and `referrerPolicy: "no-referrer"`. When `replaceWithAjr` is enabled, it fetches approved public reminders from the same host and caches them locally for 24 hours.
 - **Public Privacy Policy URL:** `https://github.com/FekyBaz/Tathabbut/blob/main/docs/PRIVACY.md`
