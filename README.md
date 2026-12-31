@@ -49,7 +49,11 @@ phone.
 
 ### Firefox Support · دعم فايرفوكس
 
-Firefox is **build-supported** via MV3 (`npm run build:firefox` produces a verified `extension/dist-firefox/` package with `browser_specific_settings.gecko`), though the primary release zip is Chromium. To test on Firefox, run `npm run build:firefox` and load `extension/dist-firefox/manifest.json` from `about:debugging#/runtime/this-firefox`.
+Firefox is a release asset again (`tathabbut-firefox-<version>.zip` on each GitHub Release, or built locally via `npm run build:firefox`). Until AMO signing is in place, install it honestly as a **temporary add-on**:
+
+1. Download and extract `tathabbut-firefox-<version>.zip` from the [latest GitHub Release](https://github.com/FekyBaz/Tathabbut/releases/latest) (or run `npm run build:firefox`).
+2. Open `about:debugging#/runtime/this-firefox` in Firefox.
+3. Click **Load Temporary Add-on...** and select `manifest.json` from the extracted folder (or `extension/dist-firefox/manifest.json`). Note: temporary add-ons are removed when Firefox restarts.
 
 ## Build, Test & Package · البناء والاختبار والتغليف
 
