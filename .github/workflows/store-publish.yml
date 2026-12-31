@@ -98,6 +98,8 @@ jobs:
           VERSION: ${{ needs.build-packages.outputs.version }}
           DRY_RUN: ${{ needs.build-packages.outputs.dry_run }}
         run: |
+          WEB_EXT_API_KEY="$(printf '%s' "${WEB_EXT_API_KEY}" | tr -d '[:space:]')"
+          WEB_EXT_API_SECRET="$(printf '%s' "${WEB_EXT_API_SECRET}" | tr -d '[:space:]')"
           ZIP="release/tathabbut-firefox-${VERSION}.zip"
           SOURCE_DIR="amo-source"
           rm -rf "${SOURCE_DIR}" && mkdir -p "${SOURCE_DIR}"
@@ -200,6 +202,9 @@ jobs:
           VERSION: ${{ needs.build-packages.outputs.version }}
           DRY_RUN: ${{ needs.build-packages.outputs.dry_run }}
         run: |
+          EDGE_PRODUCT_ID="$(printf '%s' "${EDGE_PRODUCT_ID}" | tr -d '[:space:]')"
+          EDGE_CLIENT_ID="$(printf '%s' "${EDGE_CLIENT_ID}" | tr -d '[:space:]')"
+          EDGE_API_KEY="$(printf '%s' "${EDGE_API_KEY}" | tr -d '[:space:]')"
           ZIP="release/tathabbut-${VERSION}.zip"
           BASE_URL="https://api.addons.microsoftedge.microsoft.com/v1/products/${EDGE_PRODUCT_ID}"
           DASHBOARD="https://partner.microsoft.com/dashboard/microsoftedge/overview"
