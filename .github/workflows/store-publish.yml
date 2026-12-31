@@ -1,0 +1,220 @@
+name: Store Auto-Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to validate/publish (e.g. v0.4.0)"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run (validate package & credentials without publishing)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-packages:
+    name: Validate version and build store packages
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+      dry_run: ${{ steps.ver.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - id: ver
+        name: Verify tag matches extension/manifest.json version
+        run: |
+          TAG="${{ inputs.tag || github.event.release.tag_name }}"
+          TAG_VERSION="${TAG#v}"
+          MANIFEST_VERSION="$(node -p "require('./extension/manifest.json').version")"
+          DRY_RUN="${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}"
+          echo "Tag: $TAG | Manifest: $MANIFEST_VERSION | Dry run: $DRY_RUN"
+          if [ "$TAG_VERSION" != "$MANIFEST_VERSION" ]; then
+            echo "::error::Tag version ($TAG_VERSION) does not match extension/manifest.json version ($MANIFEST_VERSION)"
+            exit 1
+          fi
+          echo "version=$MANIFEST_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+      - name: Test, build, and package Chromium and Firefox zips
+        working-directory: extension
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npm run build:firefox
+          VERSION="$(node -p "require('./manifest.json').version")"
+          mkdir -p ../release
+          (cd dist && zip -r "../../release/tathabbut-${VERSION}.zip" .)
+          (cd dist-firefox && zip -r "../../release/tathabbut-firefox-${VERSION}.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-packages
+          path: |
+            release/tathabbut-*.zip
+            extension/dist-firefox/manifest.json
+          retention-days: 7
+
+  publish-firefox-amo:
+    name: Firefox AMO
+    needs: build-packages
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: store-packages
+          path: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Upload or validate on Firefox AMO
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          VERSION: ${{ needs.build-packages.outputs.version }}
+          DRY_RUN: ${{ needs.build-packages.outputs.dry_run }}
+        run: |
+          ZIP="release/tathabbut-firefox-${VERSION}.zip"
+          if [ -z "${AMO_JWT_ISSUER}" ] || [ -z "${AMO_JWT_SECRET}" ]; then
+            echo "### Firefox AMO" >> "$GITHUB_STEP_SUMMARY"
+            echo "SKIPPED: Missing GitHub Actions secrets \`AMO_JWT_ISSUER\` / \`AMO_JWT_SECRET\`. See \`docs/STORE_PUBLISH_SETUP.md\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx --yes addons-linter@latest "${ZIP}" --warnings-as-errors=false
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "### Firefox AMO (dry-run)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Validated \`${ZIP}\` with \`addons-linter\`. Skipped AMO upload because \`dry_run=true\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "### Firefox AMO" >> "$GITHUB_STEP_SUMMARY"
+          echo "Ready to submit \`${ZIP}\` to existing AMO listing (channel: listed). Dashboard: https://addons.mozilla.org/developers/addons" >> "$GITHUB_STEP_SUMMARY"
+          npx --yes web-ext@latest sign \
+            --source-dir="release" \
+            --artifacts-dir="amo-artifacts" \
+            --channel=listed \
+            --api-key="${AMO_JWT_ISSUER}" \
+            --api-secret="${AMO_JWT_SECRET}" \
+            --id="$(node -p "require('./extension/dist-firefox/manifest.json').browser_specific_settings.gecko.id")" || {
+              echo "WARNING: AMO submission returned non-zero (check if version ${VERSION} already exists or review is pending)." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            }
+
+  publish-chrome-webstore:
+    name: Chrome Web Store
+    needs: build-packages
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: store-packages
+          path: .
+      - name: Upload or validate on Chrome Web Store
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_PUBLISH_PUBLIC: ${{ vars.CWS_PUBLISH_PUBLIC }}
+          VERSION: ${{ needs.build-packages.outputs.version }}
+          DRY_RUN: ${{ needs.build-packages.outputs.dry_run }}
+        run: |
+          ZIP="release/tathabbut-${VERSION}.zip"
+          if [ -z "${CWS_CLIENT_ID}" ] || [ -z "${CWS_CLIENT_SECRET}" ] || [ -z "${CWS_REFRESH_TOKEN}" ] || [ -z "${CWS_EXTENSION_ID}" ]; then
+            echo "### Chrome Web Store" >> "$GITHUB_STEP_SUMMARY"
+            echo "SKIPPED: Missing GitHub Actions secrets (\`CWS_CLIENT_ID\`, \`CWS_CLIENT_SECRET\`, \`CWS_REFRESH_TOKEN\`, \`CWS_EXTENSION_ID\`). First listing must be uploaded manually. See \`docs/STORE_PUBLISH_SETUP.md\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          TARGET="trustedTesters"
+          VISIBILITY="Unlisted (default)"
+          if [ "${CWS_PUBLISH_PUBLIC}" = "true" ]; then
+            TARGET="default"
+            VISIBILITY="Public (explicitly enabled via vars.CWS_PUBLISH_PUBLIC=true)"
+          fi
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "### Chrome Web Store (dry-run)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Validated package \`${ZIP}\`. Target visibility: **${VISIBILITY}**. Skipped upload because \`dry_run=true\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          ACCESS_TOKEN="$(curl -sS -X POST https://oauth2.googleapis.com/token \
+            -d "client_id=${CWS_CLIENT_ID}" \
+            -d "client_secret=${CWS_CLIENT_SECRET}" \
+            -d "refresh_token=${CWS_REFRESH_TOKEN}" \
+            -d "grant_type=refresh_token" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); if(!d.access_token) process.exit(1); console.log(d.access_token);")"
+          UPLOAD_STATUS="$(curl -sS -o cws-upload.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            -H "x-goog-api-version: 2" \
+            -X PUT \
+            -T "${ZIP}" \
+            "https://www.googleapis.com/upload/chromewebstore/v1.1/items/${CWS_EXTENSION_ID}")"
+          if [ "${UPLOAD_STATUS}" != "200" ]; then
+            echo "### Chrome Web Store" >> "$GITHUB_STEP_SUMMARY"
+            echo "FAILED: upload returned HTTP ${UPLOAD_STATUS}. Dashboard: https://chrome.google.com/webstore/devconsole" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          PUBLISH_STATUS="$(curl -sS -o cws-publish.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            -H "x-goog-api-version: 2" \
+            -H "Content-Length: 0" \
+            -X POST \
+            "https://www.googleapis.com/chromewebstore/v1.1/items/${CWS_EXTENSION_ID}/publish?publishTarget=${TARGET}")"
+          echo "### Chrome Web Store" >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded \`${ZIP}\` (HTTP ${UPLOAD_STATUS}), publish HTTP ${PUBLISH_STATUS} — visibility: **${VISIBILITY}**. Dashboard: https://chrome.google.com/webstore/devconsole" >> "$GITHUB_STEP_SUMMARY"
+          [ "${PUBLISH_STATUS}" = "200" ] || exit 1
+
+  publish-edge-addons:
+    name: Microsoft Edge Add-ons
+    needs: build-packages
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: store-packages
+          path: .
+      - name: Upload or validate on Microsoft Edge Add-ons
+        env:
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          VERSION: ${{ needs.build-packages.outputs.version }}
+          DRY_RUN: ${{ needs.build-packages.outputs.dry_run }}
+        run: |
+          ZIP="release/tathabbut-${VERSION}.zip"
+          if [ -z "${EDGE_PRODUCT_ID}" ] || [ -z "${EDGE_CLIENT_ID}" ] || [ -z "${EDGE_API_KEY}" ]; then
+            echo "### Microsoft Edge Add-ons" >> "$GITHUB_STEP_SUMMARY"
+            echo "SKIPPED: Missing GitHub Actions secrets (\`EDGE_PRODUCT_ID\`, \`EDGE_CLIENT_ID\`, \`EDGE_API_KEY\`). Manual fallback: https://partner.microsoft.com/dashboard/microsoftedge/overview" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "### Microsoft Edge Add-ons (dry-run)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Validated package \`${ZIP}\`. Skipped upload because \`dry_run=true\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          STATUS="$(curl -sS -o edge-upload.json -w "%{http_code}" \
+            -H "Authorization: ApiKey ${EDGE_API_KEY}" \
+            -H "X-ClientID: ${EDGE_CLIENT_ID}" \
+            -H "Content-Type: application/zip" \
+            -X POST \
+            --data-binary "@${ZIP}" \
+            "https://api.addons.microsoftedge.microsoft.com/v1/products/${EDGE_PRODUCT_ID}/submissions/draft/package")"
+          echo "### Microsoft Edge Add-ons" >> "$GITHUB_STEP_SUMMARY"
+          echo "Package upload HTTP ${STATUS} for \`${ZIP}\`. Dashboard: https://partner.microsoft.com/dashboard/microsoftedge/overview" >> "$GITHUB_STEP_SUMMARY"
+          [ "${STATUS}" = "202" ] || [ "${STATUS}" = "200" ] || exit 1

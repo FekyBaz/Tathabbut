@@ -49,7 +49,7 @@ phone.
 
 ### Firefox Support · دعم فايرفوكس
 
-Firefox is **build-supported** via MV3 (`npm run build:firefox` produces a verified `extension/dist-firefox/` package with `browser_specific_settings.gecko`), though the primary release zip is Chromium. To test on Firefox, run `npm run build:firefox` and load `extension/dist-firefox/manifest.json` from `about:debugging#/runtime/this-firefox`.
+Tathabbut is listed on **Firefox Add-ons (AMO)**: install directly from AMO once approved, or download `tathabbut-firefox-<version>.zip` from the [latest GitHub Release](https://github.com/FekyBaz/Tathabbut/releases/latest) (or build locally via `npm run build:firefox`).
 
 ## Build, Test & Package · البناء والاختبار والتغليف
 
