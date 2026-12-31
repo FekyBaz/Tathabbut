@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   release:
-    name: Build single release zip
+    name: Build Chromium and Firefox release zips
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,30 +31,39 @@ jobs:
             echo "::error::Tag version ($TAG_VERSION) does not match extension/manifest.json version ($MANIFEST_VERSION)"
             exit 1
           fi
-      - name: Test, build, and verify dist
+      # Releases run unit tests, typecheck, and both verified MV3 builds.
+      # They deliberately do NOT gate on the Playwright browser lab yet until
+      # the lab failure on main is diagnosed and stabilized.
+      - name: Test, build, and verify Chromium and Firefox dists
         working-directory: extension
         run: |
           npm ci
           npm test
           npm run build
-      - name: Package single Chromium release zip
+          npm run build:firefox
+      - name: Package Chromium and Firefox release zips
         run: |
           VERSION="$(node -p "require('./extension/manifest.json').version")"
           mkdir -p release
-          ZIP_NAME="tathabbut-${VERSION}.zip"
-          (cd extension/dist && zip -r "../../release/${ZIP_NAME}" .)
-          (cd release && sha256sum "${ZIP_NAME}" > "${ZIP_NAME}.sha256")
-          ls -lh "release/${ZIP_NAME}" "release/${ZIP_NAME}.sha256"
+          CHROME_ZIP="tathabbut-${VERSION}.zip"
+          FIREFOX_ZIP="tathabbut-firefox-${VERSION}.zip"
+          (cd extension/dist && zip -r "../../release/${CHROME_ZIP}" .)
+          (cd extension/dist-firefox && zip -r "../../release/${FIREFOX_ZIP}" .)
+          (cd release && sha256sum "${CHROME_ZIP}" > "${CHROME_ZIP}.sha256")
+          (cd release && sha256sum "${FIREFOX_ZIP}" > "${FIREFOX_ZIP}.sha256")
+          ls -lh "release/${CHROME_ZIP}" "release/${CHROME_ZIP}.sha256" "release/${FIREFOX_ZIP}" "release/${FIREFOX_ZIP}.sha256"
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="$(node -p "require('./extension/manifest.json').version")"
-          ZIP_PATH="release/tathabbut-${VERSION}.zip"
+          CHROME_ZIP="release/tathabbut-${VERSION}.zip"
+          FIREFOX_ZIP="release/tathabbut-firefox-${VERSION}.zip"
+          ASSETS=("${CHROME_ZIP}" "${CHROME_ZIP}.sha256" "${FIREFOX_ZIP}" "${FIREFOX_ZIP}.sha256")
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" "${ZIP_PATH}" "${ZIP_PATH}.sha256" --clobber
+            gh release upload "${GITHUB_REF_NAME}" "${ASSETS[@]}" --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" "${ZIP_PATH}" "${ZIP_PATH}.sha256" \
+            gh release create "${GITHUB_REF_NAME}" "${ASSETS[@]}" \
               --title "Tathabbut ${GITHUB_REF_NAME}" \
-              --notes "إصدار تثبّت ${GITHUB_REF_NAME} — فلترة محلية 100% داخل المتصفح مع إمكانية الإظهار والتراجع الفوري."
+              --notes "إصدار تثبّت ${GITHUB_REF_NAME} — فلترة محلية 100% داخل المتصفح مع إمكانية الإظهار والتراجع الفوري. يرفق الإصدار حزمة Chromium (tathabbut-${VERSION}.zip) وحزمة Firefox (tathabbut-firefox-${VERSION}.zip)."
           fi
